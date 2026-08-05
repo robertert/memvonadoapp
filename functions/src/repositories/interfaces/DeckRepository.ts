@@ -1,14 +1,21 @@
-import type { Deck, DeckLearningData, SearchFilters } from "memvocado-types";
+import type { Deck, StoredDeckLearningData, SearchFilters } from "memvocado-types";
 
 export interface DeckRepository {
-  /** Get a user's learning copy of a deck, or null if not started yet */
-  getUserDeck(userId: string, deckId: string): Promise<DeckLearningData | null>;
+  /**
+   * Get a user's learning copy of a deck, or null if not started yet.
+   * Returns user-owned data only; deck metadata (title, category, ...) lives
+   * on the source deck and is joined in at read time via applySourceMetadata.
+   */
+  getUserDeck(
+    userId: string,
+    deckId: string
+  ): Promise<StoredDeckLearningData | null>;
 
-  /** Create (set) a user's learning copy of a deck */
+  /** Create (set) a user's learning copy of a deck (user-owned fields only) */
   createUserDeck(
     userId: string,
     deckId: string,
-    data: DeckLearningData
+    data: StoredDeckLearningData
   ): Promise<void>;
 
   /**
@@ -23,6 +30,13 @@ export interface DeckRepository {
 
   /** Get a source (public) deck by ID, or null if it does not exist */
   getSourceDeck(deckId: string): Promise<Deck | null>;
+
+  /**
+   * Batch-fetch source decks by ID in a single round-trip (getAll).
+   * Returns a Map keyed by deckId; missing/non-existent decks are omitted.
+   * Used to join metadata into user deck copies at read time.
+   */
+  getSourceDecksByIds(ids: string[]): Promise<Map<string, Deck>>;
 
   /**
    * Partial update of a source deck document.
@@ -49,16 +63,6 @@ export interface DeckRepository {
     deckId: string,
     cards: Array<{ cardData: { front: string; back: string }; tags?: string[] }>
   ): Promise<string[]>;
-
-  /**
-   * Fan-out a metadata update to every user copy of a deck.
-   * Runs a collectionGroup query then batches the updates.
-   * The repo adds `updatedAt: serverTimestamp()` automatically.
-   */
-  syncUserCopiesMetadata(
-    deckId: string,
-    updateData: Record<string, unknown>
-  ): Promise<void>;
 
   /** Soft-delete a source deck (sets is_deleted = true, deletedAt = serverTimestamp) */
   softDeleteDeck(deckId: string): Promise<void>;

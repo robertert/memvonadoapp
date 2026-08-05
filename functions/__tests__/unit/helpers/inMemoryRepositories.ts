@@ -2,7 +2,7 @@ import type {
   Card,
   DailyStats,
   Deck,
-  DeckLearningData,
+  StoredDeckLearningData,
   Following,
   GetCurrentSeasonResponse,
   LeagueGroup,
@@ -245,7 +245,7 @@ export class InMemoryCardRepository implements CardRepository {
 // ── InMemoryDeckRepository ────────────────────────────────────────────────────
 
 export class InMemoryDeckRepository implements DeckRepository {
-  private userDecks = new Map<string, DeckLearningData>(); // key: `${userId}/${deckId}`
+  private userDecks = new Map<string, StoredDeckLearningData>(); // key: `${userId}/${deckId}`
   private sourceDecks = new Map<string, Deck>(); // key: deckId
   private learnerIds = new Map<string, string[]>(); // key: deckId
   private likedBy = new Set<string>(); // `${userId}/${deckId}`
@@ -257,7 +257,7 @@ export class InMemoryDeckRepository implements DeckRepository {
   removeEditorCallCount = 0;
   softDeleteCallCount = 0;
 
-  seed(userId: string, deckId: string, deck: DeckLearningData): void {
+  seed(userId: string, deckId: string, deck: StoredDeckLearningData): void {
     this.userDecks.set(`${userId}/${deckId}`, deck);
   }
 
@@ -269,11 +269,11 @@ export class InMemoryDeckRepository implements DeckRepository {
     this.learnerIds.set(deckId, ids);
   }
 
-  async getUserDeck(userId: string, deckId: string): Promise<DeckLearningData | null> {
+  async getUserDeck(userId: string, deckId: string): Promise<StoredDeckLearningData | null> {
     return this.userDecks.get(`${userId}/${deckId}`) ?? null;
   }
 
-  async createUserDeck(userId: string, deckId: string, data: DeckLearningData): Promise<void> {
+  async createUserDeck(userId: string, deckId: string, data: StoredDeckLearningData): Promise<void> {
     this.createUserDeckCallCount++;
     this.userDecks.set(`${userId}/${deckId}`, data);
   }
@@ -291,6 +291,15 @@ export class InMemoryDeckRepository implements DeckRepository {
 
   async getSourceDeck(deckId: string): Promise<Deck | null> {
     return this.sourceDecks.get(deckId) ?? null;
+  }
+
+  async getSourceDecksByIds(ids: string[]): Promise<Map<string, Deck>> {
+    const result = new Map<string, Deck>();
+    for (const id of new Set(ids)) {
+      const deck = this.sourceDecks.get(id);
+      if (deck) result.set(id, deck);
+    }
+    return result;
   }
 
   async updateDeck(deckId: string, data: Record<string, unknown>): Promise<void> {
@@ -320,11 +329,6 @@ export class InMemoryDeckRepository implements DeckRepository {
   ): Promise<string[]> {
     return [];
   }
-
-  async syncUserCopiesMetadata(
-    _deckId: string,
-    _updateData: Record<string, unknown>
-  ): Promise<void> {}
 
   async softDeleteDeck(deckId: string): Promise<void> {
     this.softDeleteCallCount++;
@@ -418,7 +422,7 @@ export class InMemoryDeckRepository implements DeckRepository {
 
 export class InMemoryUserRepository implements UserRepository {
   private users = new Map<string, User>();
-  private userDecks = new Map<string, DeckLearningData[]>(); // key: userId
+  private userDecks = new Map<string, StoredDeckLearningData[]>(); // key: userId
   private adminSet = new Set<string>();
   private streakThreshold = 10;
   private followingMap = new Map<string, Set<string>>(); // callerId → Set<targetUserId>
@@ -428,7 +432,7 @@ export class InMemoryUserRepository implements UserRepository {
     this.users.set(userId, user);
   }
 
-  seedDecks(userId: string, decks: DeckLearningData[]): void {
+  seedDecks(userId: string, decks: StoredDeckLearningData[]): void {
     this.userDecks.set(userId, decks);
   }
 
@@ -493,7 +497,7 @@ export class InMemoryUserRepository implements UserRepository {
     return false;
   }
 
-  async listUserDecks(userId: string): Promise<DeckLearningData[]> {
+  async listUserDecks(userId: string): Promise<StoredDeckLearningData[]> {
     return this.userDecks.get(userId) ?? [];
   }
 

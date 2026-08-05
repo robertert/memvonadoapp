@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.LikedDeckSchema = exports.DeckViewerSchema = exports.DeckLearningDataUpdateSchema = exports.DeckUpdateSchema = exports.DeckSettingsUpdateSchema = exports.DeckCoreUpdateSchema = exports.DeckLearningDataSchema = exports.DeckLearningMetaSchema = exports.DeckLearningTimestampSchema = exports.DeckLearningCoreSchema = exports.DailyStatsSchema = exports.DeckSettingsSchema = exports.LearningModeSchema = exports.DeckSchema = exports.DeckMetaSchema = exports.DeckTimestampSchema = exports.DeckCoreSchema = void 0;
+exports.LikedDeckSchema = exports.DeckViewerSchema = exports.DeckLearningDataUpdateSchema = exports.DeckUpdateSchema = exports.DeckSettingsUpdateSchema = exports.DeckCoreUpdateSchema = exports.StoredDeckLearningDataSchema = exports.DeckLearningDataSchema = exports.DeckLearningMetaSchema = exports.DeckLearningTimestampSchema = exports.DeckLearningCoreSchema = exports.DailyStatsSchema = exports.DeckSettingsSchema = exports.LearningModeSchema = exports.DeckSchema = exports.DeckMetaSchema = exports.DeckTimestampSchema = exports.DeckCoreSchema = void 0;
 const zod_1 = require("zod");
 const base_1 = require("./base");
 /**
@@ -117,6 +117,22 @@ exports.DeckLearningDataSchema = exports.DeckLearningMetaSchema.merge(exports.De
     dailyStats: exports.DailyStatsSchema.optional().nullable(),
 })
     .strict();
+/**
+ * Rzeczywisty kształt dokumentu users/{userId}/decks/{deckId} w Firestore.
+ * Trzyma wyłącznie dane należące do użytkownika - metadane talii (title,
+ * category, icon, tags, isPublic, języki, title_lower) są czytane z talii
+ * źródłowej decks/{deckId} przy odczycie i dołączane do odpowiedzi.
+ *
+ */
+exports.StoredDeckLearningDataSchema = zod_1.z.object({
+    id: zod_1.z.string(),
+    cardsNum: zod_1.z.number().min(0),
+    settings: exports.DeckSettingsSchema,
+    cardIds: zod_1.z.array(zod_1.z.string()).optional(),
+    lastReviewDate: base_1.TimestampSchema.optional(),
+    updatedAt: base_1.TimestampSchema,
+    dailyStats: exports.DailyStatsSchema.optional().nullable(),
+});
 ////////////////////////////////////////////////////////////
 // Partial schematy dla update'ów (częściowe aktualizacje)
 ////////////////////////////////////////////////////////////

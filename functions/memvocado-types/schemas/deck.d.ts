@@ -425,6 +425,114 @@ export declare const DeckLearningDataSchema: z.ZodObject<{
 }>;
 export type DeckLearningData = z.infer<typeof DeckLearningDataSchema>;
 /**
+ * Rzeczywisty kształt dokumentu users/{userId}/decks/{deckId} w Firestore.
+ * Trzyma wyłącznie dane należące do użytkownika - metadane talii (title,
+ * category, icon, tags, isPublic, języki, title_lower) są czytane z talii
+ * źródłowej decks/{deckId} przy odczycie i dołączane do odpowiedzi.
+ *
+ */
+export declare const StoredDeckLearningDataSchema: z.ZodObject<{
+    id: z.ZodString;
+    cardsNum: z.ZodNumber;
+    settings: z.ZodObject<{
+        dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+        newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+        zenMode: z.ZodDefault<z.ZodBoolean>;
+        shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
+        learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
+        bidirectional: z.ZodDefault<z.ZodBoolean>;
+    }, "strict", z.ZodTypeAny, {
+        zenMode: boolean;
+        shuffleNewCards: boolean;
+        bidirectional: boolean;
+        dueCardsNumPerDay?: number | undefined;
+        newCardsNumPerDay?: number | undefined;
+        learningMode?: "srs" | "all_in_one" | undefined;
+    }, {
+        dueCardsNumPerDay?: number | undefined;
+        newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
+        shuffleNewCards?: boolean | undefined;
+        learningMode?: "srs" | "all_in_one" | undefined;
+        bidirectional?: boolean | undefined;
+    }>;
+    cardIds: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+    lastReviewDate: z.ZodOptional<z.ZodEffects<z.ZodDate, Date, unknown>>;
+    updatedAt: z.ZodEffects<z.ZodDate, Date, unknown>;
+    dailyStats: z.ZodNullable<z.ZodOptional<z.ZodObject<{
+        newCardsRemaining: z.ZodNumber;
+        dueCardsRemaining: z.ZodNumber;
+        inProgressDueCards: z.ZodNumber;
+        inProgressNewCards: z.ZodNumber;
+        completedNewToday: z.ZodNumber;
+        completedDueToday: z.ZodNumber;
+        lastUpdatedStats: z.ZodEffects<z.ZodDate, Date, unknown>;
+    }, "strict", z.ZodTypeAny, {
+        newCardsRemaining: number;
+        dueCardsRemaining: number;
+        inProgressDueCards: number;
+        inProgressNewCards: number;
+        completedNewToday: number;
+        completedDueToday: number;
+        lastUpdatedStats: Date;
+    }, {
+        newCardsRemaining: number;
+        dueCardsRemaining: number;
+        inProgressDueCards: number;
+        inProgressNewCards: number;
+        completedNewToday: number;
+        completedDueToday: number;
+        lastUpdatedStats?: unknown;
+    }>>>;
+}, "strip", z.ZodTypeAny, {
+    id: string;
+    updatedAt: Date;
+    cardsNum: number;
+    settings: {
+        zenMode: boolean;
+        shuffleNewCards: boolean;
+        bidirectional: boolean;
+        dueCardsNumPerDay?: number | undefined;
+        newCardsNumPerDay?: number | undefined;
+        learningMode?: "srs" | "all_in_one" | undefined;
+    };
+    lastReviewDate?: Date | undefined;
+    cardIds?: string[] | undefined;
+    dailyStats?: {
+        newCardsRemaining: number;
+        dueCardsRemaining: number;
+        inProgressDueCards: number;
+        inProgressNewCards: number;
+        completedNewToday: number;
+        completedDueToday: number;
+        lastUpdatedStats: Date;
+    } | null | undefined;
+}, {
+    id: string;
+    cardsNum: number;
+    settings: {
+        dueCardsNumPerDay?: number | undefined;
+        newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
+        shuffleNewCards?: boolean | undefined;
+        learningMode?: "srs" | "all_in_one" | undefined;
+        bidirectional?: boolean | undefined;
+    };
+    updatedAt?: unknown;
+    lastReviewDate?: unknown;
+    cardIds?: string[] | undefined;
+    dailyStats?: {
+        newCardsRemaining: number;
+        dueCardsRemaining: number;
+        inProgressDueCards: number;
+        inProgressNewCards: number;
+        completedNewToday: number;
+        completedDueToday: number;
+        lastUpdatedStats?: unknown;
+    } | null | undefined;
+}>;
+export type StoredDeckLearningData = z.infer<typeof StoredDeckLearningDataSchema>;
+/**
  * Częściowa aktualizacja pól edytowalnych talii
  * Wszystkie pola są opcjonalne, ale muszą mieć poprawny typ jeśli są podane
  */

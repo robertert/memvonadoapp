@@ -51,23 +51,27 @@ import { FirestoreUserRepository } from "../repositories/firestore/FirestoreUser
 import { FirestoreStatsRepository } from "../repositories/firestore/FirestoreStatsRepository";
 import { FirestoreSeasonRepository } from "../repositories/firestore/FirestoreSeasonRepository";
 import { FirestoreAvocadoRepository } from "../repositories/firestore/FirestoreAvocadoRepository";
+import { FirestoreDeckRepository } from "../repositories/firestore/FirestoreDeckRepository";
 import { CardProgressService } from "../services/CardProgressService";
 import { StreakService } from "../services/StreakService";
 import { UserService } from "../services/UserService";
 import { SeasonService } from "../services/SeasonService";
 import { AvocadoService } from "../services/AvocadoService";
+import { DeckService } from "../services/DeckService";
 
 const cardRepo = new FirestoreCardRepository();
 const userRepo = new FirestoreUserRepository();
 const statsRepo = new FirestoreStatsRepository();
 const seasonRepo = new FirestoreSeasonRepository();
 const avocadoRepo = new FirestoreAvocadoRepository();
+const deckRepo = new FirestoreDeckRepository();
 
 const avocadoService = new AvocadoService(avocadoRepo);
 const progressService = new CardProgressService(cardRepo, userRepo, statsRepo);
 const streakService = new StreakService(userRepo, avocadoService);
 const userService = new UserService(userRepo);
 const seasonService = new SeasonService(seasonRepo, userRepo);
+const deckService = new DeckService(deckRepo, cardRepo, userRepo);
 
 const handleZodError = (error: unknown, context: string) => {
   if (error instanceof z.ZodError) {
@@ -208,7 +212,7 @@ export const getUserDecks = onCall(async (request) => {
   const { userId } = parsedRequest.data;
 
   try {
-    const decks = await userRepo.listUserDecks(userId);
+    const decks = await deckService.getUserDecksWithMetadata(userId);
     const validatedResponse = GetUserDecksResponseSchema.parse({ decks });
     return serializeTimestamps(validatedResponse);
   } catch (error) {

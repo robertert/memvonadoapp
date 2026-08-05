@@ -1,7 +1,7 @@
 import type {
   User,
   StudySessionCreate,
-  DeckLearningData,
+  StoredDeckLearningData,
   UserSettings,
   NotificationCreate,
   SearchLog,
@@ -36,8 +36,8 @@ export interface UserRepository {
   /** Check if a username is already taken (case-sensitive exact match) */
   isUsernameTaken(username: string, excludeUserId?: string): Promise<boolean>;
 
-  /** List all learning decks for a user */
-  listUserDecks(userId: string): Promise<DeckLearningData[]>;
+  /** List all learning decks for a user (user-owned fields only; join metadata at read time) */
+  listUserDecks(userId: string): Promise<StoredDeckLearningData[]>;
 
   /** Get user settings (tries settings/app sub-doc first, falls back to user.settings) */
   getUserSettings(userId: string): Promise<UserSettings>;

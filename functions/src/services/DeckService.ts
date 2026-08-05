@@ -1,5 +1,5 @@
 import {
-  DeckLearningDataSchema,
+  StoredDeckLearningDataSchema,
   DeckSchema,
   CardSchema,
   CardCoreUpdateSchema,
@@ -13,6 +13,7 @@ import type { CardRepository } from "../repositories/interfaces/CardRepository";
 import type { DeckRepository } from "../repositories/interfaces/DeckRepository";
 import type { UserRepository } from "../repositories/interfaces/UserRepository";
 import { normalizeCardData } from "../utils/cardUtils";
+import { applySourceMetadata } from "../utils/deckMetadata";
 
 /**
  * Business logic for deck management.
@@ -76,25 +77,35 @@ export class DeckService {
     if (srcDeck.is_deleted === true) throw new Error("Deck has been deleted");
 
     const existing = await this.deckRepo.getUserDeck(userId, deckId);
-    if (existing) return existing;
+    if (existing) return applySourceMetadata(existing, srcDeck);
 
-    const userDeckData = DeckLearningDataSchema.parse({
+    // Store only user-owned fields; metadata is read from the source at read time.
+    const storedData = StoredDeckLearningDataSchema.parse({
       id: deckId,
-      title: srcDeck.title,
       cardsNum: srcDeck.cardsNum,
       settings: { zenMode: false, shuffleNewCards: false } as DeckSettings,
       updatedAt: srcDeck.updatedAt,
-      category: srcDeck.category ?? null,
-      icon: srcDeck.icon ?? null,
-      tags: srcDeck.tags ?? [],
-      frontLanguage: srcDeck.frontLanguage ?? null,
-      backLanguage: srcDeck.backLanguage ?? null,
     });
 
-    await this.deckRepo.createUserDeck(userId, deckId, userDeckData);
+    await this.deckRepo.createUserDeck(userId, deckId, storedData);
     await this.cardRepo.bulkCopyCards(deckId, userId, deckId);
 
-    return userDeckData;
+    return applySourceMetadata(storedData, srcDeck);
+  }
+
+  /**
+   * List a user's decks with source metadata joined in at read time.
+   * @param {string} userId - User ID
+   * @return {Promise<DeckLearningData[]>} Decks with fresh metadata from source
+   */
+  async getUserDecksWithMetadata(
+    userId: string
+  ): Promise<DeckLearningData[]> {
+    const stored = await this.userRepo.listUserDecks(userId);
+    const sources = await this.deckRepo.getSourceDecksByIds(
+      stored.map((d) => d.id)
+    );
+    return stored.map((d) => applySourceMetadata(d, sources.get(d.id) ?? null));
   }
 
   /**
@@ -228,63 +239,6 @@ export class DeckService {
     await this.deckRepo.bulkCreateSourceCards(deckId, cardPayloads);
 
     return deckId;
-  }
-
-  /**
-   * Fan-out metadata changes from a source deck to all user copies.
-   * Computes the diff of changed fields and delegates to the repo.
-   * @param {string} deckId - Source deck ID
-   * @param {Partial<Deck> | null | undefined} beforeData - Previous deck data
-   * @param {Deck} afterData - Updated deck data
-   * @return {Promise<void>}
-   */
-  async syncMetadata(
-    deckId: string,
-    beforeData: Partial<Deck> | null | undefined,
-    afterData: Deck
-  ): Promise<void> {
-    const updateData: Record<string, unknown> = {};
-
-    const beforeTitle = beforeData?.title ?? "";
-    const afterTitle = afterData.title ?? "";
-    if (beforeTitle !== afterTitle) {
-      updateData.title = afterTitle;
-      updateData.title_lower = afterTitle.toLowerCase();
-    }
-
-    const beforeCategory = beforeData?.category ?? null;
-    const afterCategory = afterData.category ?? null;
-    if (beforeCategory !== afterCategory) {
-      updateData.category = afterCategory;
-    }
-
-    const beforeIcon = beforeData?.icon ?? "cards";
-    const afterIcon = afterData.icon ?? "cards";
-    if (beforeIcon !== afterIcon) {
-      updateData.icon = afterIcon;
-    }
-
-    const beforeTags = Array.isArray(beforeData?.tags)
-      ? [...(beforeData.tags as string[])].sort()
-      : [];
-    const afterTags = Array.isArray(afterData.tags)
-      ? [...afterData.tags].sort()
-      : [];
-    if (JSON.stringify(beforeTags) !== JSON.stringify(afterTags)) {
-      updateData.tags = afterData.tags;
-    }
-
-    const beforeFront = beforeData?.frontLanguage ?? null;
-    const afterFront = afterData.frontLanguage ?? null;
-    if (beforeFront !== afterFront) updateData.frontLanguage = afterFront;
-
-    const beforeBack = beforeData?.backLanguage ?? null;
-    const afterBack = afterData.backLanguage ?? null;
-    if (beforeBack !== afterBack) updateData.backLanguage = afterBack;
-
-    if (Object.keys(updateData).length === 0) return;
-
-    await this.deckRepo.syncUserCopiesMetadata(deckId, updateData);
   }
 
   /**

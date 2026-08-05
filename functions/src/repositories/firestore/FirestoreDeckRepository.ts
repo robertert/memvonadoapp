@@ -1,12 +1,11 @@
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import {
   DeckSchema,
-  DeckLearningDataSchema,
+  StoredDeckLearningDataSchema,
   CardSchema,
   type Deck,
-  type DeckLearningData,
+  type StoredDeckLearningData,
 } from "memvocado-types";
-import * as logger from "firebase-functions/logger";
 import type { DeckRepository } from "../interfaces/DeckRepository";
 import { normalizeCardData } from "../../utils/cardUtils";
 
@@ -19,33 +18,33 @@ export class FirestoreDeckRepository implements DeckRepository {
   /**
    * @param {string} userId - User ID
    * @param {string} deckId - Deck ID
-   * @return {Promise<DeckLearningData | null>} User deck or null
+   * @return {Promise<StoredDeckLearningData | null>} User deck (user-owned fields) or null
    */
   async getUserDeck(
     userId: string,
     deckId: string
-  ): Promise<DeckLearningData | null> {
+  ): Promise<StoredDeckLearningData | null> {
     const snap = await db.doc(`users/${userId}/decks/${deckId}`).get();
     if (!snap.exists) {
       return null;
     }
-    return DeckLearningDataSchema.parse(snap.data());
+    return StoredDeckLearningDataSchema.parse({ id: snap.id, ...snap.data() });
   }
 
   /**
    * @param {string} userId - User ID
    * @param {string} deckId - Deck ID
-   * @param {DeckLearningData} data - Deck learning data
+   * @param {StoredDeckLearningData} data - Deck learning data (user-owned fields)
    * @return {Promise<void>}
    */
   async createUserDeck(
     userId: string,
     deckId: string,
-    data: DeckLearningData
+    data: StoredDeckLearningData
   ): Promise<void> {
     await db
       .doc(`users/${userId}/decks/${deckId}`)
-      .set(DeckLearningDataSchema.parse(data));
+      .set(StoredDeckLearningDataSchema.parse(data));
   }
 
   /**
@@ -70,6 +69,31 @@ export class FirestoreDeckRepository implements DeckRepository {
     const snap = await db.doc(`decks/${deckId}`).get();
     if (!snap.exists) return null;
     return DeckSchema.parse({ id: snap.id, ...snap.data() });
+  }
+
+  /**
+   * @param {string[]} ids - Source deck IDs to fetch
+   * @return {Promise<Map<string, Deck>>} Map of deckId -> Deck; missing decks omitted
+   */
+  async getSourceDecksByIds(ids: string[]): Promise<Map<string, Deck>> {
+    const result = new Map<string, Deck>();
+    const uniqueIds = [...new Set(ids)];
+    if (uniqueIds.length === 0) return result;
+
+    // getAll has a per-call limit; chunk to stay comfortably within it.
+    const CHUNK = 300;
+    for (let i = 0; i < uniqueIds.length; i += CHUNK) {
+      const refs = uniqueIds
+        .slice(i, i + CHUNK)
+        .map((id) => db.doc(`decks/${id}`));
+      const snaps = await db.getAll(...refs);
+      for (const snap of snaps) {
+        if (!snap.exists) continue;
+        const deck = DeckSchema.parse({ id: snap.id, ...snap.data() });
+        result.set(snap.id, deck);
+      }
+    }
+    return result;
   }
 
   /**
@@ -168,87 +192,6 @@ export class FirestoreDeckRepository implements DeckRepository {
     }
     if (count > 0) await batch.commit();
     return ids;
-  }
-
-  /**
-   * @param {string} deckId - Deck ID
-   * @param {Record<string, unknown>} updateData - Data to update
-   * @return {Promise<void>}
-   */
-  async syncUserCopiesMetadata(
-    deckId: string,
-    updateData: Record<string, unknown>
-  ): Promise<void> {
-    let userDeckCopies;
-    try {
-      userDeckCopies = await db
-        .collectionGroup("decks")
-        .where("id", "==", deckId)
-        .get();
-    } catch (queryError) {
-      if (queryError instanceof Error && queryError.message.includes("index")) {
-        logger.error(
-          "Collection group query requires index for collectionGroup 'decks' with field 'id'",
-          { deckId, error: queryError.message }
-        );
-      } else {
-        logger.error("Error executing collection group query", {
-          deckId,
-          error: queryError instanceof Error ? queryError.message : String(queryError),
-        });
-      }
-      return;
-    }
-
-    if (userDeckCopies.empty) {
-      logger.info("No user copies found for deck", { deckId });
-      return;
-    }
-
-    const payload = {
-      ...updateData,
-      updatedAt: FieldValue.serverTimestamp(),
-    };
-
-    const CHUNK = 499;
-    let batch = db.batch();
-    let count = 0;
-    let updatedCount = 0;
-
-    for (const doc of userDeckCopies.docs) {
-      const parts = doc.ref.path.split("/");
-      if (parts.length !== 4 || parts[0] !== "users") {
-        logger.warn("Invalid path structure in collection group query", { path: doc.ref.path });
-        continue;
-      }
-      if (parts[3] !== deckId) {
-        logger.warn("Deck ID mismatch in collectionGroup result", { path: doc.ref.path });
-        continue;
-      }
-
-      const existing = doc.data();
-      if (!existing) continue;
-
-      try {
-        const validated = DeckLearningDataSchema.parse({ ...existing, id: parts[3] });
-        if (validated.id !== deckId) continue;
-      } catch {
-        logger.warn("Invalid user deck data, skipping", { path: doc.ref.path });
-        continue;
-      }
-
-      batch.update(doc.ref, payload);
-      updatedCount++;
-      count++;
-      if (count >= CHUNK) {
-        await batch.commit();
-        batch = db.batch();
-        count = 0;
-      }
-    }
-
-    if (count > 0) await batch.commit();
-    logger.info("Synced deck metadata to user copies", { deckId, updatedCount });
   }
 
   /**

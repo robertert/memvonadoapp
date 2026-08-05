@@ -48,7 +48,6 @@ export { scanDocument } from "./handlers/fileProcessingHandlers";
 export {
   createDeckWithCards,
   updateUserStats,
-  syncDeckMetadataToUserCopies,
   getDeckDetails,
   getDeckCards,
   getPopularDecks,

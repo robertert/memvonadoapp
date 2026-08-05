@@ -4,6 +4,7 @@ import type { DeckRepository } from "../repositories/interfaces/DeckRepository";
 import type { UserRepository } from "../repositories/interfaces/UserRepository";
 import type { StatsRepository } from "../repositories/interfaces/StatsRepository";
 import { formatYmdInTimeZone } from "../utils/dateUtils";
+import { applySourceMetadata } from "../utils/deckMetadata";
 
 export type SessionItem = { card: Card; direction: "forward" | "reverse" };
 
@@ -56,7 +57,10 @@ export class LearnService {
   }): Promise<StartSessionResult> {
     const { userId, deckId } = input;
 
-    const deck = await this.deckRepo.getUserDeck(userId, deckId);
+    const [deck, srcDeck] = await Promise.all([
+      this.deckRepo.getUserDeck(userId, deckId),
+      this.deckRepo.getSourceDeck(deckId),
+    ]);
     if (!deck) throw new Error("Deck not found");
 
     const bidirectional = deck.settings.bidirectional ?? false;
@@ -137,7 +141,11 @@ export class LearnService {
     await this.statsRepo.setDeckDailyStats(userId, deckId, reconciledStats);
     await this.deckRepo.updateUserDeck(userId, deckId, { lastReviewDate: new Date() });
 
-    return { items, dailyStats: reconciledStats, deck };
+    return {
+      items,
+      dailyStats: reconciledStats,
+      deck: applySourceMetadata(deck, srcDeck),
+    };
   }
 
   /**

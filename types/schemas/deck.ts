@@ -151,6 +151,25 @@ export const DeckLearningDataSchema = DeckLearningMetaSchema.merge(
 
 export type DeckLearningData = z.infer<typeof DeckLearningDataSchema>;
 
+/**
+ * Rzeczywisty kształt dokumentu users/{userId}/decks/{deckId} w Firestore.
+ * Trzyma wyłącznie dane należące do użytkownika - metadane talii (title,
+ * category, icon, tags, isPublic, języki, title_lower) są czytane z talii
+ * źródłowej decks/{deckId} przy odczycie i dołączane do odpowiedzi.
+ *
+ */
+export const StoredDeckLearningDataSchema = z.object({
+  id: z.string(),
+  cardsNum: z.number().min(0),
+  settings: DeckSettingsSchema,
+  cardIds: z.array(z.string()).optional(),
+  lastReviewDate: TimestampSchema.optional(),
+  updatedAt: TimestampSchema,
+  dailyStats: DailyStatsSchema.optional().nullable(),
+});
+
+export type StoredDeckLearningData = z.infer<typeof StoredDeckLearningDataSchema>;
+
 ////////////////////////////////////////////////////////////
 // Partial schematy dla update'ów (częściowe aktualizacje)
 ////////////////////////////////////////////////////////////

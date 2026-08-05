@@ -3,13 +3,13 @@ import {
   UserSchema,
   UserSettingsSchema,
   StudySessionCreateSchema,
-  DeckLearningDataSchema,
+  StoredDeckLearningDataSchema,
   NotificationCreateSchema,
   SearchLogSchema,
   type User,
   type UserSettings,
   type StudySessionCreate,
-  type DeckLearningData,
+  type StoredDeckLearningData,
   type NotificationCreate,
   type SearchLog,
 } from "memvocado-types";
@@ -106,12 +106,12 @@ export class FirestoreUserRepository implements UserRepository {
 
   /**
    * @param {string} userId - User ID
-   * @return {Promise<DeckLearningData[]>} All user deck copies
+   * @return {Promise<StoredDeckLearningData[]>} All user deck copies (user-owned fields only)
    */
-  async listUserDecks(userId: string): Promise<DeckLearningData[]> {
+  async listUserDecks(userId: string): Promise<StoredDeckLearningData[]> {
     const snap = await db.collection(`users/${userId}/decks`).get();
     const decks = snap.docs.map((doc) =>
-      DeckLearningDataSchema.parse({ id: doc.id, ...doc.data() })
+      StoredDeckLearningDataSchema.parse({ id: doc.id, ...doc.data() })
     );
     return decks.sort((a, b) => {
       const aTime = a.lastReviewDate?.getTime() ?? 0;

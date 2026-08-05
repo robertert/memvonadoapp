@@ -5,6 +5,7 @@ import {
   InMemoryUserRepository,
 } from "./helpers/inMemoryRepositories";
 import { makeSourceDeck, makeDeck, makeNewCard, makeUser } from "./helpers/factories";
+import { applySourceMetadata } from "../../src/utils/deckMetadata";
 
 function makeService() {
   const deckRepo = new InMemoryDeckRepository();
@@ -17,18 +18,20 @@ function makeService() {
 // ── copyDeck ─────────────────────────────────────────────────────────────────
 
 describe("DeckService.copyDeck", () => {
-  it("returns existing copy without creating a new one (idempotent)", async () => {
+  it("returns existing copy (with source metadata joined) without creating a new one", async () => {
     // Arrange
     const { service, deckRepo } = makeService();
+    const source = makeSourceDeck("d1");
     const existingCopy = makeDeck({ id: "d1" });
-    deckRepo.seedSourceDeck("d1", makeSourceDeck("d1"));
+    deckRepo.seedSourceDeck("d1", source);
     deckRepo.seed("u1", "d1", existingCopy);
 
     // Act
     const result = await service.copyDeck("u1", "d1");
 
-    // Assert
-    expect(result).toEqual(existingCopy);
+    // Assert: metadata comes from the source, user-owned fields from the copy
+    expect(result).toEqual(applySourceMetadata(existingCopy, source));
+    expect(result.title).toBe(source.title);
     expect(deckRepo.createUserDeckCallCount).toBe(0);
   });
 
@@ -60,6 +63,42 @@ describe("DeckService.copyDeck", () => {
 
     // Act & Assert
     await expect(service.copyDeck("u1", "d1")).rejects.toThrow("deleted");
+  });
+});
+
+// ── getUserDecksWithMetadata ─────────────────────────────────────────────────
+
+describe("DeckService.getUserDecksWithMetadata", () => {
+  it("joins fresh source metadata onto each stored copy", async () => {
+    // Arrange
+    const { service, deckRepo, userRepo } = makeService();
+    userRepo.seedDecks("u1", [makeDeck({ id: "d1", cardsNum: 3 })]);
+    deckRepo.seedSourceDeck(
+      "d1",
+      makeSourceDeck("d1", { title: "Fresh Title", icon: "star" })
+    );
+
+    // Act
+    const result = await service.getUserDecksWithMetadata("u1");
+
+    // Assert: metadata from source, user-owned fields preserved
+    expect(result).toHaveLength(1);
+    expect(result[0].title).toBe("Fresh Title");
+    expect(result[0].icon).toBe("star");
+    expect(result[0].cardsNum).toBe(3);
+  });
+
+  it("falls back to a default title when the source deck is missing", async () => {
+    // Arrange
+    const { service, userRepo } = makeService();
+    userRepo.seedDecks("u1", [makeDeck({ id: "gone" })]);
+    // no source deck seeded
+
+    // Act
+    const result = await service.getUserDecksWithMetadata("u1");
+
+    // Assert
+    expect(result[0].title).toBe("Untitled");
   });
 });
 

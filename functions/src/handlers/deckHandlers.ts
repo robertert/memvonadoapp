@@ -7,13 +7,12 @@ import { z } from "zod";
 import {
   Card,
   CardCore,
-  DeckLearningData,
   DeckSchema,
   DeckSettings,
   Deck,
   CardSchema,
   FirstLearn,
-  DeckLearningDataSchema,
+  StoredDeckLearningDataSchema,
   DeckSettingsUpdateSchema,
   CreateDeckWithCardsResponseSchema,
   GetDeckDetailsResponseSchema,
@@ -32,6 +31,7 @@ import {
 } from "../types/common";
 import { serializeTimestamps } from "../utils/serialization";
 import { normalizeCardData } from "../utils/cardUtils";
+import { applySourceMetadata } from "../utils/deckMetadata";
 import {
   CreateDeckWithCardsRequestSchema,
   GetDeckDetailsRequestSchema,
@@ -308,7 +308,9 @@ export const getUserDeckDetails = onCall(async (request) => {
       const newDeck = await deckService.copyDeck(userId, deckId);
       return serializeTimestamps(GetUserDeckDetailsResponseSchema.parse({ deck: newDeck, createdDeck: true }));
     }
-    return serializeTimestamps(GetUserDeckDetailsResponseSchema.parse({ deck: userDeck as DeckLearningData, createdDeck: false }));
+    const srcDeck = await deckRepo.getSourceDeck(deckId);
+    const deck = applySourceMetadata(userDeck, srcDeck);
+    return serializeTimestamps(GetUserDeckDetailsResponseSchema.parse({ deck, createdDeck: false }));
   } catch (error) {
     logger.error("Error getting user deck details", error);
     handleZodError(error, "getUserDeckDetails");
@@ -617,47 +619,6 @@ export const getDailyUserStats = onCall(async (request) => {
     throw new HttpsError("internal", "Failed to get daily user stats");
   }
 });
-
-/**
- * Sync denormalized fields (category, icon, tags) to all user copies when source deck is updated
- * Triggered on write to decks/{deckId}
- */
-export const syncDeckMetadataToUserCopies = onDocumentWritten(
-  "decks/{deckId}",
-  async (event) => {
-    const deckId = event.params.deckId;
-    const afterRaw = event.data?.after.data();
-
-    if (!afterRaw) {
-      logger.info("Deck deleted, skipping sync", { deckId });
-      return;
-    }
-
-    let afterData: Deck;
-    try {
-      afterData = DeckSchema.parse({ id: deckId, ...afterRaw });
-    } catch (error) {
-      logger.error("Invalid deck data, skipping sync", { deckId, error });
-      return;
-    }
-
-    const beforeRaw = event.data?.before.data();
-    let beforeData: Partial<Deck> | null = null;
-    if (beforeRaw) {
-      try {
-        beforeData = DeckSchema.parse({ id: deckId, ...beforeRaw });
-      } catch {
-        beforeData = beforeRaw as Partial<Deck>;
-      }
-    }
-
-    try {
-      await deckService.syncMetadata(deckId, beforeData, afterData);
-    } catch (error) {
-      logger.error("Error syncing deck metadata to user copies", { deckId, error });
-    }
-  }
-);
 
 /**
  * Reset deck progress - removes all card progress data
@@ -1022,9 +983,6 @@ export const importAnkiDeck = onCall(async (request) => {
 
     const userDeck = {
       id: userDeckRef.id,
-      title: title,
-      category: null,
-      icon: "cards",
       cardsNum: cards.length,
       settings: {
         zenMode: false,
@@ -1033,7 +991,7 @@ export const importAnkiDeck = onCall(async (request) => {
       updatedAt: new Date(),
     };
 
-    const validatedUserDeck = DeckLearningDataSchema.parse(userDeck);
+    const validatedUserDeck = StoredDeckLearningDataSchema.parse(userDeck);
 
     // Use batches to handle any number of cards (works for both small and large decks)
     const batches: WriteBatch[] = [];
