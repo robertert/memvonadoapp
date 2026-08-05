@@ -555,6 +555,16 @@ export const updateUserStats = onDocumentWritten(
   "users/{userId}/decks/{deckId}",
   async (event) => {
     const userId = event.params.userId;
+
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+
+    const deckAddedOrRemoved = !before || !after;
+    const cardCountChanged = before?.cardsNum !== after?.cardsNum;
+    if (!deckAddedOrRemoved && !cardCountChanged) {
+      return;
+    }
+
     try {
       await statsService.aggregateUserStats(userId);
       logger.info("User stats aggregated successfully", { userId });

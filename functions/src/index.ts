@@ -14,7 +14,10 @@ import { setGlobalOptions } from "firebase-functions/v2";
 // This must be synchronous to ensure getFirestore() works in imported modules
 initializeApp();
 
-setGlobalOptions({ region: "europe-west1" });
+// maxInstances caps autoscaling per function so a burst (e.g. an Eventarc
+// retry storm) cannot exhaust the region's CPU allocation quota. Tune per
+// hot function if a read endpoint needs more headroom.
+setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
 
 // Import functions that need to be used in triggers (after initialization)
 // Import all functions from modules

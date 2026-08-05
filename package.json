@@ -6,6 +6,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
+    "ios:sim": "DISABLE_MLKIT=1 expo run:ios",
     "web": "expo start --web",
     "type-check": "tsc --noEmit",
     "test": "jest",
