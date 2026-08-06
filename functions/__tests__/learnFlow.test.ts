@@ -22,6 +22,7 @@ import {
   generateTestId,
   createMockCallableRequest,
   getLearningStateSnapshot,
+  wrapAction,
 } from "./helpers/testHelpers";
 import {
   createFirestoreCard,
@@ -79,7 +80,7 @@ describe("Learning flow (E2E)", () => {
     });
 
     it("first Good answer sets isFirst=true, inProgressNewCards += 1", async () => {
-      const startWrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const startWrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const sessionResult = await startWrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -110,7 +111,7 @@ describe("Learning flow (E2E)", () => {
         lastUpdatedStats: new Date(sessionResult.dailyStats.lastUpdatedStats),
       };
 
-      const updateWrapped = testEnv.wrap(userFunctions.updateCardProgress);
+      const updateWrapped = wrapAction(userFunctions.userApi, "updateCardProgress");
       const updateResult = await updateWrapped(
         createMockCallableRequest({
           auth: { uid: userId },
@@ -138,7 +139,7 @@ describe("Learning flow (E2E)", () => {
     });
 
     it("second Good answer (consecutiveGood=1 → graduation) sets isFirst=false", async () => {
-      const startWrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const startWrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const sessionResult = await startWrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -171,7 +172,7 @@ describe("Learning flow (E2E)", () => {
         lastUpdatedStats: new Date(sessionResult.dailyStats.lastUpdatedStats),
       };
 
-      const updateWrapped = testEnv.wrap(userFunctions.updateCardProgress);
+      const updateWrapped = wrapAction(userFunctions.userApi, "updateCardProgress");
       await updateWrapped(
         createMockCallableRequest({
           auth: { uid: userId },
@@ -223,7 +224,7 @@ describe("Learning flow (E2E)", () => {
     });
 
     it("Easy answer on due card: cardAlgo.due set in future, studySession created", async () => {
-      const startWrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const startWrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const sessionResult = await startWrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -251,7 +252,7 @@ describe("Learning flow (E2E)", () => {
       };
 
       const beforeTime = Date.now();
-      const updateWrapped = testEnv.wrap(userFunctions.updateCardProgress);
+      const updateWrapped = wrapAction(userFunctions.userApi, "updateCardProgress");
       await updateWrapped(
         createMockCallableRequest({
           auth: { uid: userId },
@@ -307,7 +308,7 @@ describe("Learning flow (E2E)", () => {
     });
 
     it("Wrong on FSRS: cardAlgo.due updated, card stays in Firestore", async () => {
-      const startWrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const startWrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const sessionResult = await startWrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -329,7 +330,7 @@ describe("Learning flow (E2E)", () => {
         createdAt: new Date(item.card.createdAt),
       };
 
-      const updateWrapped = testEnv.wrap(userFunctions.updateCardProgress);
+      const updateWrapped = wrapAction(userFunctions.userApi, "updateCardProgress");
       const result = await updateWrapped(
         createMockCallableRequest({
           auth: { uid: userId },
@@ -396,7 +397,7 @@ describe("Learning flow (E2E)", () => {
       });
       await waitForFirestore();
 
-      const startWrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const startWrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await startWrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -443,13 +444,13 @@ describe("Learning flow (E2E)", () => {
     });
 
     it("forward and reverse updateCardProgress update independent fields", async () => {
-      const startWrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const startWrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       await startWrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
       await waitForFirestore(200);
 
-      const updateWrapped = testEnv.wrap(userFunctions.updateCardProgress);
+      const updateWrapped = wrapAction(userFunctions.userApi, "updateCardProgress");
       const baseCardDoc = await db
         .doc(`users/${userId}/decks/${deckId}/cards/${cardId}`)
         .get();
@@ -631,8 +632,8 @@ describe("Learning flow (E2E)", () => {
         }
         await waitForFirestore();
 
-        const startWrapped = testEnv.wrap(deckFunctions.startLearningSession);
-        const updateWrapped = testEnv.wrap(userFunctions.updateCardProgress);
+        const startWrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
+        const updateWrapped = wrapAction(userFunctions.userApi, "updateCardProgress");
         const snapshots = await runLearningRoundScenario({
           startWrapped,
           updateWrapped,
@@ -700,7 +701,7 @@ describe("Learning flow (E2E)", () => {
         grade: CardGrade.Easy,
       };
 
-      const updateWrapped = testEnv.wrap(userFunctions.updateCardProgress);
+      const updateWrapped = wrapAction(userFunctions.userApi, "updateCardProgress");
       await updateWrapped(
         createMockCallableRequest({
           auth: { uid: userId },
@@ -744,7 +745,7 @@ describe("Learning flow (E2E)", () => {
         grade: CardGrade.Easy,
       };
 
-      const updateWrapped = testEnv.wrap(userFunctions.updateCardProgress);
+      const updateWrapped = wrapAction(userFunctions.userApi, "updateCardProgress");
       await updateWrapped(
         createMockCallableRequest({
           auth: { uid: userId },

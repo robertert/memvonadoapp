@@ -1,4 +1,4 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import { z } from "zod";
 import {
@@ -14,15 +14,12 @@ import {
 import { FirestoreLeagueRepository } from "../repositories/firestore/FirestoreLeagueRepository";
 import { LeagueService } from "../services/LeagueService";
 import { serializeTimestamps } from "../utils/serialization";
-
-const REGION = "europe-west1";
+import { createDispatcher } from "../utils/dispatch";
 
 const leagueRepo = new FirestoreLeagueRepository();
 const leagueService = new LeagueService(leagueRepo);
 
-export const getLeagueInfo = onCall(
-  { region: REGION },
-  async (request) => {
+export const getLeagueInfo = async (request: CallableRequest) => {
     const parsed = GetLeagueInfoRequestSchema.safeParse(request.data);
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Invalid request data", {
@@ -44,12 +41,9 @@ export const getLeagueInfo = onCall(
       if (error instanceof HttpsError) throw error;
       throw new HttpsError("internal", "Failed to get league info");
     }
-  }
-);
+  };
 
-export const getAllLeaguesInfo = onCall(
-  { region: REGION },
-  async () => {
+export const getAllLeaguesInfo = async () => {
     try {
       const result = leagueService.getAllLeaguesInfo();
       GetAllLeaguesInfoResponseSchema.parse(result);
@@ -62,12 +56,9 @@ export const getAllLeaguesInfo = onCall(
       if (error instanceof HttpsError) throw error;
       throw new HttpsError("internal", "Failed to get all leagues info");
     }
-  }
-);
+  };
 
-export const getUserGroup = onCall(
-  { region: REGION },
-  async (request) => {
+export const getUserGroup = async (request: CallableRequest) => {
     if (!request.auth?.uid) {
       throw new HttpsError("unauthenticated", "Authentication required");
     }
@@ -93,12 +84,9 @@ export const getUserGroup = onCall(
       if (error instanceof HttpsError) throw error;
       throw new HttpsError("internal", "Failed to get user group");
     }
-  }
-);
+  };
 
-export const updateUserLeague = onCall(
-  { region: REGION },
-  async (request) => {
+export const updateUserLeague = async (request: CallableRequest) => {
     if (!request.auth?.uid) {
       throw new HttpsError("unauthenticated", "Authentication required");
     }
@@ -124,5 +112,6 @@ export const updateUserLeague = onCall(
       if (error instanceof HttpsError) throw error;
       throw new HttpsError("internal", "Failed to update user league");
     }
-  }
-);
+  };
+
+export const leagueApi = onCall(createDispatcher({ getLeagueInfo, getAllLeaguesInfo, getUserGroup, updateUserLeague }));

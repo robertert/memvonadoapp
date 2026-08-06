@@ -1,4 +1,4 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import { z } from "zod";
 import {
@@ -14,15 +14,12 @@ import {
 import { FirestoreRankingRepository } from "../repositories/firestore/FirestoreRankingRepository";
 import { RankingService } from "../services/RankingService";
 import { serializeTimestamps } from "../utils/serialization";
-
-const REGION = "europe-west1";
+import { createDispatcher } from "../utils/dispatch";
 
 const rankingRepo = new FirestoreRankingRepository();
 const rankingService = new RankingService(rankingRepo);
 
-export const getLeaderboard = onCall(
-  { region: REGION },
-  async (request) => {
+export const getLeaderboard = async (request: CallableRequest) => {
     const parsed = GetLeaderboardRequestSchema.safeParse(request.data || {});
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Invalid request data", {
@@ -44,12 +41,9 @@ export const getLeaderboard = onCall(
       if (error instanceof HttpsError) throw error;
       throw new HttpsError("internal", "Failed to get leaderboard");
     }
-  }
-);
+  };
 
-export const getUserRanking = onCall(
-  { region: REGION },
-  async (request) => {
+export const getUserRanking = async (request: CallableRequest) => {
     const parsed = GetUserRankingRequestSchema.safeParse(request.data || {});
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Invalid request data", {
@@ -71,12 +65,9 @@ export const getUserRanking = onCall(
       if (error instanceof HttpsError) throw error;
       throw new HttpsError("internal", "Failed to get user ranking");
     }
-  }
-);
+  };
 
-export const getFollowingRankings = onCall(
-  { region: REGION },
-  async (request) => {
+export const getFollowingRankings = async (request: CallableRequest) => {
     const parsed = GetFollowingRankingsRequestSchema.safeParse(
       request.data || {}
     );
@@ -103,12 +94,9 @@ export const getFollowingRankings = onCall(
       if (error instanceof HttpsError) throw error;
       throw new HttpsError("internal", "Failed to get following rankings");
     }
-  }
-);
+  };
 
-export const assignUserToGroup = onCall(
-  { region: REGION },
-  async (request) => {
+export const assignUserToGroup = async (request: CallableRequest) => {
     const parsed = AssignUserToGroupRequestSchema.safeParse(
       request.data || {}
     );
@@ -137,5 +125,6 @@ export const assignUserToGroup = onCall(
       if (error instanceof HttpsError) throw error;
       throw new HttpsError("internal", "Failed to assign user to group");
     }
-  }
-);
+  };
+
+export const rankingApi = onCall(createDispatcher({ getLeaderboard, getUserRanking, getFollowingRankings, assignUserToGroup }));

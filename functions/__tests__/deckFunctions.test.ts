@@ -36,6 +36,7 @@ import {
   clearDeckData,
   clearUserData,
   createMockCallableRequest,
+  wrapAction,
 } from "./helpers/testHelpers";
 import { CardGrade } from "../src/types/common";
 import { HttpsError } from "firebase-functions/v2/https";
@@ -59,7 +60,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.createDeckWithCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
 
       const result = await wrapped(
         createMockCallableRequest({
@@ -115,7 +116,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.createDeckWithCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
 
       const result = await wrapped(
         createMockCallableRequest({
@@ -151,7 +152,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.createDeckWithCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
 
       const cards = Array.from({ length: 150 }, (_, i) => ({
         cardData: {
@@ -186,7 +187,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.createDeckWithCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
 
       await expect(
         wrapped(
@@ -208,7 +209,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.createDeckWithCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
 
       await expect(
         wrapped(
@@ -227,7 +228,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.createDeckWithCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
 
       await expect(
         wrapped(
@@ -249,7 +250,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.createDeckWithCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
 
       await expect(
         wrapped({
@@ -270,7 +271,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.createDeckWithCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
 
       await expect(
         wrapped({
@@ -296,7 +297,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.createDeckWithCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
 
       const result = await wrapped({
         auth: { uid: userId },
@@ -330,7 +331,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.createDeckWithCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
 
       const result = await wrapped(
         createMockCallableRequest({
@@ -373,7 +374,7 @@ describe("Deck Functions", () => {
       } as any);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getDeckDetails);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckDetails");
 
       const result = await wrapped(
         createMockCallableRequest({
@@ -404,7 +405,7 @@ describe("Deck Functions", () => {
       } as any);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getDeckDetails);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckDetails");
 
       const result = await wrapped(
         createMockCallableRequest({
@@ -423,7 +424,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when deckId is missing", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.getDeckDetails);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckDetails");
 
       await expect(
         wrapped({
@@ -433,7 +434,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when deck not found", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.getDeckDetails);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckDetails");
 
       await expect(
         wrapped({
@@ -451,7 +452,7 @@ describe("Deck Functions", () => {
       } as any);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getDeckDetails);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckDetails");
 
       await expect(
         wrapped({
@@ -468,7 +469,7 @@ describe("Deck Functions", () => {
       await createTestDeck(deckId, "non-existent-user", {} as any);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getDeckDetails);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckDetails");
 
       await expect(
         wrapped({
@@ -491,7 +492,7 @@ describe("Deck Functions", () => {
       await createTestCard(deckId, "card3");
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckCards");
 
       const result = await wrapped({
         data: { deckId, limit: 2 },
@@ -515,7 +516,7 @@ describe("Deck Functions", () => {
       await createTestCard(deckId, "card3");
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckCards");
 
       const firstPage = await wrapped({
         data: { deckId, limit: 1 },
@@ -544,7 +545,7 @@ describe("Deck Functions", () => {
       await createTestCard(deckId, "card1");
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckCards");
 
       const result = await wrapped({
         data: { deckId, limit: 10 },
@@ -563,7 +564,7 @@ describe("Deck Functions", () => {
       await createTestDeck(deckId, userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckCards");
 
       const result = await wrapped({
         data: { deckId, limit: 10 },
@@ -578,7 +579,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when deck not found", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.getDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckCards");
 
       await expect(
         wrapped({
@@ -594,7 +595,7 @@ describe("Deck Functions", () => {
       await createTestDeck(deckId, userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckCards");
 
       await expect(
         wrapped({
@@ -634,7 +635,7 @@ describe("Deck Functions", () => {
       } as any);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getPopularDecks);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getPopularDecks");
 
       const result = await wrapped({
         data: { limit: 10 },
@@ -671,7 +672,7 @@ describe("Deck Functions", () => {
       }
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getPopularDecks);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getPopularDecks");
 
       const result = await wrapped({
         data: { limit: 3 },
@@ -694,7 +695,7 @@ describe("Deck Functions", () => {
       } as any);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getPopularDecks);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getPopularDecks");
 
       const result = await wrapped({
         data: { limit: 10 },
@@ -720,7 +721,7 @@ describe("Deck Functions", () => {
       }
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getPopularDecks);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getPopularDecks");
 
       const result = await wrapped({
         data: {},
@@ -746,7 +747,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserDeckDetails);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckDetails");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -762,7 +763,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.getUserDeckDetails);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckDetails");
 
       await expect(
         wrapped({
@@ -776,7 +777,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserDeckDetails);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckDetails");
 
       await expect(
         wrapped({
@@ -793,7 +794,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserDeckDetails);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckDetails");
 
       await expect(
         wrapped({
@@ -828,7 +829,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckCards");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -852,7 +853,7 @@ describe("Deck Functions", () => {
       await createTestUserCard(userId, deckId, "card1", { firstLearn: { isNew: true } });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckCards");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -879,7 +880,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckCards");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -905,7 +906,7 @@ describe("Deck Functions", () => {
       await createTestUserCard(userId, deckId, "card3");
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckCards");
 
       const firstPage = await wrapped({
         auth: { uid: userId } as any,
@@ -920,7 +921,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.getUserDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckCards");
 
       await expect(
         wrapped({
@@ -934,7 +935,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckCards");
 
       await expect(
         wrapped({
@@ -981,7 +982,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserDueDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDueDeckCards");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1010,7 +1011,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserDueDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDueDeckCards");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1042,7 +1043,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserDueDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDueDeckCards");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1055,7 +1056,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.getUserDueDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDueDeckCards");
 
       await expect(
         wrapped({
@@ -1084,7 +1085,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserNewDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserNewDeckCards");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1112,7 +1113,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.getUserNewDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserNewDeckCards");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1125,7 +1126,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.getUserNewDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "getUserNewDeckCards");
 
       await expect(
         wrapped({
@@ -1160,7 +1161,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.resetDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "resetDeck");
 
       await wrapped({
         auth: { uid: userId } as any,
@@ -1185,7 +1186,7 @@ describe("Deck Functions", () => {
       await createTestUserDeck(userId, deckId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.resetDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "resetDeck");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1198,7 +1199,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.resetDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "resetDeck");
 
       await expect(
         wrapped({
@@ -1220,7 +1221,7 @@ describe("Deck Functions", () => {
       } as any);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.updateDeckSettings);
+      const wrapped = wrapAction(deckFunctions.deckApi, "updateDeckSettings");
 
       await wrapped(
         createMockCallableRequest({
@@ -1255,7 +1256,7 @@ describe("Deck Functions", () => {
       await createTestDeck(deckId, userId1);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.updateDeckSettings);
+      const wrapped = wrapAction(deckFunctions.deckApi, "updateDeckSettings");
 
       await expect(
         wrapped(
@@ -1278,7 +1279,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.updateDeckSettings);
+      const wrapped = wrapAction(deckFunctions.deckApi, "updateDeckSettings");
 
       await expect(
         wrapped(
@@ -1297,7 +1298,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.updateDeckSettings);
+      const wrapped = wrapAction(deckFunctions.deckApi, "updateDeckSettings");
 
       await expect(
         wrapped(
@@ -1331,7 +1332,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.updateUserDeckSettings);
+      const wrapped = wrapAction(deckFunctions.deckApi, "updateUserDeckSettings");
 
       await wrapped(
         createMockCallableRequest({
@@ -1354,7 +1355,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.updateUserDeckSettings);
+      const wrapped = wrapAction(deckFunctions.deckApi, "updateUserDeckSettings");
 
       await expect(
         wrapped(
@@ -1373,7 +1374,7 @@ describe("Deck Functions", () => {
       await createTestUser(userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.updateUserDeckSettings);
+      const wrapped = wrapAction(deckFunctions.deckApi, "updateUserDeckSettings");
 
       await expect(
         wrapped(
@@ -1407,7 +1408,7 @@ describe("Deck Functions", () => {
       await createTestCard(deckId, "card2");
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningDeck");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1441,7 +1442,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningDeck");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1464,7 +1465,7 @@ describe("Deck Functions", () => {
       } as any);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningDeck");
 
       await expect(
         wrapped({
@@ -1478,7 +1479,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.startLearningDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningDeck");
 
       await expect(
         wrapped({
@@ -1496,7 +1497,7 @@ describe("Deck Functions", () => {
       } as any);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningDeck");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1528,7 +1529,7 @@ describe("Deck Functions", () => {
       await createTestUserDeck(userId2, deckId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.deleteDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "deleteDeck");
 
       const result = await wrapped({
         auth: { uid: userId1 } as any,
@@ -1560,7 +1561,7 @@ describe("Deck Functions", () => {
       } as any);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.deleteDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "deleteDeck");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1583,7 +1584,7 @@ describe("Deck Functions", () => {
       await createTestDeck(deckId, userId1);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.deleteDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "deleteDeck");
 
       await expect(
         wrapped({
@@ -1598,7 +1599,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.deleteDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "deleteDeck");
 
       await expect(
         wrapped({
@@ -1614,7 +1615,7 @@ describe("Deck Functions", () => {
       await createTestDeck(deckId, userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.deleteDeck);
+      const wrapped = wrapAction(deckFunctions.deckApi, "deleteDeck");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1643,7 +1644,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.checkCardChanges);
+      const wrapped = wrapAction(deckFunctions.deckApi, "checkCardChanges");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1678,7 +1679,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.checkCardChanges);
+      const wrapped = wrapAction(deckFunctions.deckApi, "checkCardChanges");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1712,7 +1713,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.checkCardChanges);
+      const wrapped = wrapAction(deckFunctions.deckApi, "checkCardChanges");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1742,7 +1743,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.checkCardChanges);
+      const wrapped = wrapAction(deckFunctions.deckApi, "checkCardChanges");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1759,7 +1760,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.checkCardChanges);
+      const wrapped = wrapAction(deckFunctions.deckApi, "checkCardChanges");
 
       await expect(
         wrapped({
@@ -1784,7 +1785,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.syncDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "syncDeckCards");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1823,7 +1824,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.syncDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "syncDeckCards");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1846,7 +1847,7 @@ describe("Deck Functions", () => {
       await createTestUserDeck(userId, deckId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.syncDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "syncDeckCards");
 
       const result = await wrapped({
         auth: { uid: userId } as any,
@@ -1871,7 +1872,7 @@ describe("Deck Functions", () => {
       await createTestUserDeck(userId, deckId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.syncDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "syncDeckCards");
 
       await expect(
         wrapped({
@@ -1884,7 +1885,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.syncDeckCards);
+      const wrapped = wrapAction(deckFunctions.deckApi, "syncDeckCards");
 
       await expect(
         wrapped({
@@ -1906,7 +1907,7 @@ describe("Deck Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.updateCardContent);
+      const wrapped = wrapAction(deckFunctions.deckApi, "updateCardContent");
 
       await wrapped({
         auth: { uid: userId } as any,
@@ -1943,7 +1944,7 @@ describe("Deck Functions", () => {
       await createTestCard(deckId, "card1");
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.updateCardContent);
+      const wrapped = wrapAction(deckFunctions.deckApi, "updateCardContent");
 
       await expect(
         wrapped({
@@ -1968,7 +1969,7 @@ describe("Deck Functions", () => {
     });
 
     it("should throw error when unauthenticated", async () => {
-      const wrapped = testEnv.wrap(deckFunctions.updateCardContent);
+      const wrapped = wrapAction(deckFunctions.deckApi, "updateCardContent");
 
       await expect(
         wrapped({
@@ -1991,7 +1992,7 @@ describe("Deck Functions", () => {
       await createTestDeck(deckId, userId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.updateCardContent);
+      const wrapped = wrapAction(deckFunctions.deckApi, "updateCardContent");
 
       await expect(
         wrapped({

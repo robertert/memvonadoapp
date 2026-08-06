@@ -4,8 +4,27 @@
 
 import * as admin from "firebase-admin";
 import { CardGrade, SeasonUserPoints, User } from "../../src/types/common";
+import { testEnv } from "../setup";
 
 const db = admin.firestore();
+
+/**
+ * Wrap a domain dispatcher (e.g. deckApi) as a callable bound to one action.
+ * Callable operations are consolidated into per-domain dispatchers that route
+ * by an `action` field; this lets integration tests keep calling
+ * `wrapped(createMockCallableRequest({auth, data}))` unchanged - the action is
+ * injected into `data` here.
+ * @param {unknown} dispatcher - the exported dispatcher (e.g. deckFunctions.deckApi)
+ * @param {string} action - the operation name to route to
+ * @return {(req: any) => unknown} wrapped callable that injects the action
+ */
+export function wrapAction(dispatcher: unknown, action: string) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const wrapped = testEnv.wrap(dispatcher as any);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (req: any) =>
+    wrapped({ ...req, data: { action, ...(req?.data ?? {}) } });
+}
 
 /**
  * Clear notifications for a specific user (even if user doesn't exist)

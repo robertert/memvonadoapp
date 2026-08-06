@@ -1,5 +1,6 @@
-import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { createDispatcher } from "../utils/dispatch";
 import * as logger from "firebase-functions/logger";
 import { z } from "zod";
 import { UserSchema } from "memvocado-types";
@@ -29,7 +30,7 @@ const handleZodError = (error: unknown, context: string) => {
   }
 };
 
-export const getNotifications = onCall(async (request) => {
+export const getNotifications = async (request: CallableRequest) => {
   const parsed = GetNotificationsRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -48,9 +49,9 @@ export const getNotifications = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to get notifications");
   }
-});
+};
 
-export const markNotificationRead = onCall(async (request) => {
+export const markNotificationRead = async (request: CallableRequest) => {
   const parsed = MarkNotificationReadRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -72,9 +73,9 @@ export const markNotificationRead = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to mark notification as read");
   }
-});
+};
 
-export const createNotification = onCall(async (request) => {
+export const createNotification = async (request: CallableRequest) => {
   const parsed = CreateNotificationRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -99,9 +100,9 @@ export const createNotification = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to create notification");
   }
-});
+};
 
-export const notifyStreakBroken = onCall(async (request) => {
+export const notifyStreakBroken = async (request: CallableRequest) => {
   const parsed = NotifyStreakBrokenRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -120,9 +121,9 @@ export const notifyStreakBroken = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to create streak broken notification");
   }
-});
+};
 
-export const notifySeasonEnd = onCall(async (request) => {
+export const notifySeasonEnd = async (request: CallableRequest) => {
   const parsed = NotifySeasonEndRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -142,7 +143,7 @@ export const notifySeasonEnd = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to create season end notification");
   }
-});
+};
 
 export const onLeagueAdvance = onDocumentWritten("users/{userId}", async (event) => {
   const beforeDataRaw = event.data?.before.data();
@@ -169,3 +170,5 @@ export const onLeagueAdvance = onDocumentWritten("users/{userId}", async (event)
     }
   }
 });
+
+export const notificationApi = onCall(createDispatcher({ getNotifications, markNotificationRead, createNotification, notifyStreakBroken, notifySeasonEnd }));

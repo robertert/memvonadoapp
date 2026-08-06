@@ -1,4 +1,4 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import { z } from "zod";
 import {
@@ -11,6 +11,7 @@ import {
 import { serializeTimestamps } from "../utils/serialization";
 import { FirestoreUsageRepository } from "../repositories/firestore/FirestoreUsageRepository";
 import { TranslationService } from "../services/TranslationService";
+import { createDispatcher } from "../utils/dispatch";
 
 const usageRepo = new FirestoreUsageRepository("translationUsage");
 const translationService = new TranslationService(usageRepo);
@@ -22,7 +23,7 @@ const handleZodError = (error: unknown, context: string) => {
   }
 };
 
-export const translateText = onCall(async (request) => {
+export const translateText = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -44,9 +45,9 @@ export const translateText = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to translate text");
   }
-});
+};
 
-export const getTranslationLimit = onCall(async (request) => {
+export const getTranslationLimit = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -61,9 +62,9 @@ export const getTranslationLimit = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to get translation limit");
   }
-});
+};
 
-export const getTranslationSuggestions = onCall(async (request) => {
+export const getTranslationSuggestions = async (request: CallableRequest) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Authentication required");
 
     const parsed = GetTranslationSuggestionsRequestSchema.safeParse(request.data);
@@ -78,5 +79,6 @@ export const getTranslationSuggestions = onCall(async (request) => {
       logger.error("getSuggestions error", error);
       throw new HttpsError("internal", "Translation failed");
     }
-  }
-);
+  };
+
+export const translationApi = onCall(createDispatcher({ translateText, getTranslationLimit, getTranslationSuggestions }));

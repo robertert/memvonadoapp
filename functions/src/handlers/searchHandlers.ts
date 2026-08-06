@@ -1,4 +1,4 @@
-import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import { z } from "zod";
 import {
@@ -11,6 +11,7 @@ import { serializeTimestamps } from "../utils/serialization";
 import { FirestoreDeckRepository } from "../repositories/firestore/FirestoreDeckRepository";
 import { FirestoreUserRepository } from "../repositories/firestore/FirestoreUserRepository";
 import { SearchService } from "../services/SearchService";
+import { createDispatcher } from "../utils/dispatch";
 
 const deckRepo = new FirestoreDeckRepository();
 const userRepo = new FirestoreUserRepository();
@@ -23,7 +24,7 @@ const handleZodError = (error: unknown, context: string) => {
   }
 };
 
-export const searchDecks = onCall(async (request) => {
+export const searchDecks = async (request: CallableRequest) => {
   const parsed = SearchDecksRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -46,9 +47,9 @@ export const searchDecks = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Search failed");
   }
-});
+};
 
-export const getSearchLogs = onCall(async (request) => {
+export const getSearchLogs = async (request: CallableRequest) => {
   const parsed = GetSearchLogsRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -67,4 +68,6 @@ export const getSearchLogs = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to get search logs");
   }
-});
+};
+
+export const searchApi = onCall(createDispatcher({ searchDecks, getSearchLogs }));

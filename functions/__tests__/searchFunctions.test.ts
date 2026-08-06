@@ -11,6 +11,7 @@ import {
   waitForFirestore,
   generateTestId,
   createMockCallableRequest,
+  wrapAction,
 } from "./helpers/testHelpers";
 
 const db = admin.firestore();
@@ -57,7 +58,7 @@ describe("Search Functions", () => {
   describe("searchDecks", () => {
     describe("Request validation", () => {
       it("should throw error for empty request data", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(createMockCallableRequest({ data: {} }))
@@ -65,7 +66,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for null request data", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(createMockCallableRequest({ data: null }))
@@ -73,7 +74,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error when both searchText and filters are missing", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(createMockCallableRequest({ data: {} }))
@@ -81,7 +82,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for invalid limit type (string)", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(
@@ -93,7 +94,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for invalid limit type (object)", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(
@@ -105,7 +106,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for limit < 1", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(
@@ -117,7 +118,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for limit > 100", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(
@@ -129,7 +130,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for limit as float", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(
@@ -141,7 +142,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for invalid searchText type (number)", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(
@@ -153,7 +154,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for invalid filters structure", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(
@@ -165,7 +166,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for invalid userId type", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(
@@ -193,7 +194,7 @@ describe("Search Functions", () => {
         await db.doc(`decks/${deckId2}`).update({ is_deleted: false });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "JavaScript" } })
         );
@@ -215,7 +216,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { searchText: "", filters: { category: "programming" } },
@@ -237,7 +238,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText } })
         );
@@ -255,7 +256,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "Test &" } })
         );
@@ -273,7 +274,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "Test" } })
         );
@@ -291,7 +292,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "Test" } })
         );
@@ -314,7 +315,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "JavaScript" } })
         );
@@ -334,7 +335,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "A" } })
         );
@@ -352,7 +353,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "Z" } })
         );
@@ -370,7 +371,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "0" } })
         );
@@ -388,7 +389,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "9" } })
         );
@@ -412,7 +413,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: uniquePrefix } })
         );
@@ -445,7 +446,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: uniquePrefix } })
         );
@@ -466,7 +467,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "Active" } })
         );
@@ -488,7 +489,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { filters: { category: "programming" } },
@@ -516,7 +517,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { filters: { category: "programming" } },
@@ -540,7 +541,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { searchText: uniquePrefix, filters: { tags: [] } },
@@ -570,7 +571,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { filters: { tags: ["javascript"] } },
@@ -607,7 +608,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { filters: { tags: ["javascript", "python"] } },
@@ -641,7 +642,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: {
@@ -667,7 +668,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { filters: { category: "non-existent" } },
@@ -688,7 +689,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { filters: { tags: ["non-existent-tag"] } },
@@ -721,7 +722,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { filters: { tags: ["react", "django"] } },
@@ -750,7 +751,7 @@ describe("Search Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "Test" } })
         );
@@ -769,7 +770,7 @@ describe("Search Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "Test", limit: 1 } })
         );
@@ -789,7 +790,7 @@ describe("Search Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { searchText: "Test", limit: 100 },
@@ -812,7 +813,7 @@ describe("Search Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { searchText: uniquePrefix, limit: 10 },
@@ -835,7 +836,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         await wrapped(
           createMockCallableRequest({
             data: { searchText: "Test", userId },
@@ -868,7 +869,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         await wrapped(
           createMockCallableRequest({ data: { searchText: "Test" } })
         );
@@ -895,7 +896,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         await wrapped(
           createMockCallableRequest({
             data: {
@@ -936,7 +937,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         // Perform multiple searches
         await wrapped(
@@ -976,7 +977,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         await wrapped(
           createMockCallableRequest({
             data: { filters: { category: "programming" }, userId },
@@ -1006,7 +1007,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "Test" } })
         );
@@ -1027,7 +1028,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "Test" } })
         );
@@ -1044,7 +1045,7 @@ describe("Search Functions", () => {
       });
 
       it("should return empty results array when no matches", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { searchText: "NonExistentDeck12345" },
@@ -1068,7 +1069,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "Test" } })
         );
@@ -1097,7 +1098,7 @@ describe("Search Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: "Test" } })
         );
@@ -1133,7 +1134,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: {
@@ -1177,7 +1178,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({ data: { searchText: uniquePrefix } })
         );
@@ -1203,7 +1204,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
             data: { searchText: uniquePrefix },
@@ -1223,7 +1224,7 @@ describe("Search Functions", () => {
       // Note: Testing actual Firestore errors is complex and may require mocking
       // These tests focus on error propagation and handling
       it("should propagate HttpsError", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
           wrapped(createMockCallableRequest({ data: {} }))
@@ -1233,7 +1234,7 @@ describe("Search Functions", () => {
       it("should handle errors gracefully", async () => {
         // This test verifies that the function has error handling
         // Actual error scenarios would require mocking Firestore
-        const wrapped = testEnv.wrap(searchFunctions.searchDecks);
+        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         // Valid request should not throw
         await expect(
@@ -1250,7 +1251,7 @@ describe("Search Functions", () => {
   describe("getSearchLogs", () => {
     describe("Request validation", () => {
       it("should throw error for empty request data", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
           wrapped(createMockCallableRequest({ data: {} }))
@@ -1258,7 +1259,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for null request data", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
           wrapped(createMockCallableRequest({ data: null }))
@@ -1266,7 +1267,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error when userId is missing", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
           wrapped(createMockCallableRequest({ data: {} }))
@@ -1274,7 +1275,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for userId as number", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
           wrapped(createMockCallableRequest({ data: { userId: 123 } }))
@@ -1282,7 +1283,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for userId as object", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
           wrapped(createMockCallableRequest({ data: { userId: {} } }))
@@ -1290,7 +1291,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for userId as array", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
           wrapped(createMockCallableRequest({ data: { userId: [] } }))
@@ -1298,7 +1299,7 @@ describe("Search Functions", () => {
       });
 
       it("should throw error for invalid request structure", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
           wrapped(createMockCallableRequest({ data: { invalid: "field" } }))
@@ -1311,7 +1312,7 @@ describe("Search Functions", () => {
         const userId = generateTestId("user");
         await createTestUser(userId);
 
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
           createMockCallableRequest({ data: { userId } })
         );
@@ -1332,7 +1333,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
           createMockCallableRequest({ data: { userId } })
         );
@@ -1357,7 +1358,7 @@ describe("Search Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
           createMockCallableRequest({ data: { userId } })
         );
@@ -1382,7 +1383,7 @@ describe("Search Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
           createMockCallableRequest({ data: { userId } })
         );
@@ -1408,7 +1409,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
           createMockCallableRequest({ data: { userId } })
         );
@@ -1435,7 +1436,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
           createMockCallableRequest({ data: { userId } })
         );
@@ -1454,7 +1455,7 @@ describe("Search Functions", () => {
       it("should return empty array for non-existent userId", async () => {
         const userId = generateTestId("user");
 
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
           createMockCallableRequest({ data: { userId } })
         );
@@ -1475,7 +1476,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
           createMockCallableRequest({ data: { userId } })
         );
@@ -1516,7 +1517,7 @@ describe("Search Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
           createMockCallableRequest({ data: { userId } })
         );
@@ -1531,7 +1532,7 @@ describe("Search Functions", () => {
 
     describe("Error handling", () => {
       it("should propagate HttpsError", async () => {
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
           wrapped(createMockCallableRequest({ data: {} }))
@@ -1542,7 +1543,7 @@ describe("Search Functions", () => {
         const userId = generateTestId("user");
         await createTestUser(userId);
 
-        const wrapped = testEnv.wrap(searchFunctions.getSearchLogs);
+        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         // Valid request should not throw
         await expect(

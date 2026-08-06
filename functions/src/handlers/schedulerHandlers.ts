@@ -1,44 +1,41 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { logger } from "firebase-functions";
 
-// URLs of functions to keep warm.
-// Get these from Firebase Console > Functions > click function > "Trigger URL"
-// or from the output of `firebase deploy`.
-// A ping to an onCall function will return 400 (wrong format), but that's enough
-// to keep the container warm — the runtime had to start to handle the request.
-const WARM_URLS: string[] = [
-  "https://startlearningsession-cnusrvmxsa-ew.a.run.app",
-  "https://getuserdecks-cnusrvmxsa-ew.a.run.app",
-  "https://getdeckdetails-cnusrvmxsa-ew.a.run.app",
-  "https://updatecardprogress-cnusrvmxsa-ew.a.run.app",
-  "https://getdailyuserstats-cnusrvmxsa-ew.a.run.app",
-  "https://getuserprogress-cnusrvmxsa-ew.a.run.app",
-  "https://updateuserstreakonlogin-cnusrvmxsa-ew.a.run.app",
-  "https://getavocadostatus-cnusrvmxsa-ew.a.run.app",
-  "https://getuserdeckdetails-cnusrvmxsa-ew.a.run.app",
-  "https://getdeckcards-cnusrvmxsa-ew.a.run.app",
-  "https://getpopulardecks-cnusrvmxsa-ew.a.run.app",
-  "https://searchdecks-cnusrvmxsa-ew.a.run.app",
-];
+// Domain dispatchers to keep warm. Each is one Cloud Run service; warming a
+// handful of these replaces the old per-function pinging. Edit this list to
+// change which domains stay warm (cost = periodic invocations, no minInstances).
+const WARM_TARGETS = ["deckApi", "userApi", "authApi"];
+
+const PROJECT = "memvocado-69c67";
+const REGION = "europe-west1";
+
+// Reserved no-op action handled by createDispatcher: returns immediately
+// without auth or a real payload, but forces the container to start.
+const WARM_BODY = JSON.stringify({ data: { action: "__warm" } });
 
 export const keepFunctionsWarm = onSchedule(
-  { schedule: "every 5 minutes", region: "europe-west1" },
+  { schedule: "every 5 minutes", region: REGION },
   async () => {
-    if (WARM_URLS.length === 0) {
-      logger.info("No URLs configured for keepFunctionsWarm — skipping.");
-      return;
-    }
-
-    logger.info(`Pinging ${WARM_URLS.length} functions to keep warm...`);
+    logger.info(`Warming ${WARM_TARGETS.length} dispatchers...`);
 
     await Promise.all(
-      WARM_URLS.map((url) =>
-        fetch(url).catch((err) =>
-          logger.warn(`Ping failed for ${url}`, { error: String(err) })
-        )
-      )
+      WARM_TARGETS.map(async (name) => {
+        const url = `https://${REGION}-${PROJECT}.cloudfunctions.net/${name}`;
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: WARM_BODY,
+          });
+          if (!res.ok) {
+            logger.warn(`Warm ping non-OK for ${name}`, { status: res.status });
+          }
+        } catch (err) {
+          logger.warn(`Warm ping failed for ${name}`, { error: String(err) });
+        }
+      })
     );
 
-    logger.info("Ping complete.");
+    logger.info("Warm complete.");
   }
 );

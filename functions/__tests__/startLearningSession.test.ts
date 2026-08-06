@@ -20,6 +20,7 @@ import {
   clearUserDeckCards,
   generateTestId,
   createMockCallableRequest,
+  wrapAction,
 } from "./helpers/testHelpers";
 import {
   setupStudyScenario,
@@ -64,7 +65,7 @@ describe("startLearningSession", () => {
       await setupStudyScenario({ userId, deckId, newCards: 3 });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -81,7 +82,7 @@ describe("startLearningSession", () => {
       await setupStudyScenario({ userId, deckId, dueCards: 2 });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -100,7 +101,7 @@ describe("startLearningSession", () => {
       await setupStudyScenario({ userId, deckId, firstLearnCards: 2 });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -123,7 +124,7 @@ describe("startLearningSession", () => {
       await createFirestoreCard(userId, deckId, futureCard);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -149,7 +150,7 @@ describe("startLearningSession", () => {
       await createFirestoreCard(userId, deckId, dueCard);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -183,7 +184,7 @@ describe("startLearningSession", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -208,7 +209,7 @@ describe("startLearningSession", () => {
       }
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -246,7 +247,7 @@ describe("startLearningSession", () => {
       }
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -282,7 +283,7 @@ describe("startLearningSession", () => {
       await createFirestoreCard(userId, deckId, makeDueCard("due-2"));
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -333,7 +334,7 @@ describe("startLearningSession", () => {
       });
 
       // Re-enter session
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -369,7 +370,7 @@ describe("startLearningSession", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -403,7 +404,7 @@ describe("startLearningSession", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -468,7 +469,7 @@ describe("startLearningSession", () => {
         },
       });
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -503,7 +504,7 @@ describe("startLearningSession", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -523,7 +524,7 @@ describe("startLearningSession", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -545,7 +546,7 @@ describe("startLearningSession", () => {
       await createFirestoreCard(userId, deckId, makeNewCard(cardId));
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -570,7 +571,7 @@ describe("startLearningSession", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -589,7 +590,7 @@ describe("startLearningSession", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -616,7 +617,7 @@ describe("startLearningSession", () => {
       await createTestUserDeck(userId, deckId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -637,7 +638,7 @@ describe("startLearningSession", () => {
       await createTestUserDeck(userId, deckId);
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );
@@ -652,7 +653,7 @@ describe("startLearningSession", () => {
     it("throws unauthenticated when no auth provided", async () => {
       const deckId = generateTestId("deck");
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       await expect(
         wrapped(
           createMockCallableRequest({ auth: null, data: { deckId } })
@@ -671,7 +672,7 @@ describe("startLearningSession", () => {
         newCardsNumPerDay: 2,
       });
 
-      const wrapped = testEnv.wrap(deckFunctions.startLearningSession);
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
       const result = await wrapped(
         createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
       );

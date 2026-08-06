@@ -1,4 +1,4 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import * as logger from "firebase-functions/logger";
 import { getFirestore, WriteBatch } from "firebase-admin/firestore";
@@ -32,6 +32,7 @@ import {
 import { serializeTimestamps } from "../utils/serialization";
 import { normalizeCardData } from "../utils/cardUtils";
 import { applySourceMetadata } from "../utils/deckMetadata";
+import { createDispatcher } from "../utils/dispatch";
 import {
   CreateDeckWithCardsRequestSchema,
   GetDeckDetailsRequestSchema,
@@ -138,7 +139,7 @@ function mapServiceError(error: unknown, ctx: string): never {
 /**
  * Bulk create deck with cards
  */
-export const createDeckWithCards = onCall(async (request) => {
+export const createDeckWithCards = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -162,12 +163,12 @@ export const createDeckWithCards = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "createDeckWithCards");
   }
-});
+};
 
 /**
  * Get deck details only (without cards)
  */
-export const getDeckDetails = onCall(async (request) => {
+export const getDeckDetails = async (request: CallableRequest) => {
   const validationResult = GetDeckDetailsRequestSchema.safeParse(
     request.data || {}
   );
@@ -201,12 +202,12 @@ export const getDeckDetails = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get deck details");
   }
-});
+};
 
 /**
  * Get cards for a deck with pagination
  */
-export const getDeckCards = onCall(async (request) => {
+export const getDeckCards = async (request: CallableRequest) => {
   const validationResult = GetDeckCardsRequestSchema.safeParse(
     request.data || {}
   );
@@ -233,12 +234,12 @@ export const getDeckCards = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get deck cards");
   }
-});
+};
 
 /**
  * Get popular public decks
  */
-export const getPopularDecks = onCall(async (request) => {
+export const getPopularDecks = async (request: CallableRequest) => {
   const validationResult = GetPopularDecksRequestSchema.safeParse(
     request.data || {}
   );
@@ -275,12 +276,12 @@ export const getPopularDecks = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get popular decks");
   }
-});
+};
 
 /**
  * User-deck equivalents (operate on users/{userId}/decks/{deckId})
  */
-export const getUserDeckDetails = onCall(async (request) => {
+export const getUserDeckDetails = async (request: CallableRequest) => {
   const validationResult = GetUserDeckDetailsRequestSchema.safeParse(
     request.data || {}
   );
@@ -319,9 +320,9 @@ export const getUserDeckDetails = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get user deck details");
   }
-});
+};
 
-export const getUserDeckCards = onCall(async (request) => {
+export const getUserDeckCards = async (request: CallableRequest) => {
   const validationResult = GetUserDeckCardsRequestSchema.safeParse(
     request.data || {}
   );
@@ -364,7 +365,7 @@ export const getUserDeckCards = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get user deck cards");
   }
-});
+};
 
 /**
  * @param {string} userId
@@ -378,7 +379,7 @@ async function getUserDueDeckCardsLocal(
   return cardRepo.getDueCards(userId, deckId);
 }
 
-export const getUserDueDeckCards = onCall(async (request) => {
+export const getUserDueDeckCards = async (request: CallableRequest) => {
   const validationResult = GetUserDueDeckCardsRequestSchema.safeParse(
     request.data || {}
   );
@@ -413,7 +414,7 @@ export const getUserDueDeckCards = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get user due deck cards");
   }
-});
+};
 
 /**
  * @param {string} userId - User ID
@@ -434,7 +435,7 @@ async function getUserNewDeckCardsLocal(
   return cardRepo.getNewCards(userId, deckId, { effectiveLimit, shuffleNewCards });
 }
 
-export const getDeckDailyStats = onCall(async (request) => {
+export const getDeckDailyStats = async (request: CallableRequest) => {
   const validationResult = GetDeckDailyStatsRequestSchema.safeParse(
     request.data || {}
   );
@@ -471,7 +472,7 @@ export const getDeckDailyStats = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get deck daily stats");
   }
-});
+};
 
 /**
  * @param {string} userId - User ID
@@ -481,7 +482,7 @@ async function getUserData(userId: string): Promise<User | null> {
   return userRepo.getUser(userId);
 }
 
-export const getUserNewDeckCards = onCall(async (request) => {
+export const getUserNewDeckCards = async (request: CallableRequest) => {
   const validationResult = GetUserNewDeckCardsRequestSchema.safeParse(
     request.data || {}
   );
@@ -517,9 +518,9 @@ export const getUserNewDeckCards = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get user new deck cards");
   }
-});
+};
 
-export const startLearningSession = onCall(async (request) => {
+export const startLearningSession = async (request: CallableRequest) => {
   const parsed = StartLearningSessionRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", {
@@ -548,7 +549,7 @@ export const startLearningSession = onCall(async (request) => {
     if (e instanceof HttpsError) throw e;
     throw new HttpsError("internal", "Failed to start learning session");
   }
-});
+};
 
 /**
  * Update user stats when deck is modified
@@ -587,7 +588,7 @@ async function getDailyUserStatsLocal(
   return statsService.getUserDailyStatsToday(userId);
 }
 
-export const getDailyUserStats = onCall(async (request) => {
+export const getDailyUserStats = async (request: CallableRequest) => {
   const validationResult = GetDailyUserStatsRequestSchema.safeParse(
     request.data || {}
   );
@@ -618,12 +619,12 @@ export const getDailyUserStats = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get daily user stats");
   }
-});
+};
 
 /**
  * Reset deck progress - removes all card progress data
  */
-export const resetDeck = onCall(async (request) => {
+export const resetDeck = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -641,12 +642,12 @@ export const resetDeck = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "resetDeck");
   }
-});
+};
 
 /**
  * Permanently flip all cards in a user's deck (swap front ↔ back)
  */
-export const flipDeckCards = onCall(async (request) => {
+export const flipDeckCards = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -664,12 +665,12 @@ export const flipDeckCards = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "flipDeckCards");
   }
-});
+};
 
 /**
  * Update deck settings
  */
-export const updateDeckSettings = onCall(async (request) => {
+export const updateDeckSettings = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -691,12 +692,12 @@ export const updateDeckSettings = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "updateDeckSettings");
   }
-});
+};
 
 /**
  * Update user deck settings
  */
-export const updateUserDeckSettings = onCall(async (request) => {
+export const updateUserDeckSettings = async (request: CallableRequest) => {
   const validationResult = UpdateUserDeckSettingsRequestSchema.safeParse(
     request.data || {}
   );
@@ -739,14 +740,14 @@ export const updateUserDeckSettings = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to update user deck settings");
   }
-});
+};
 
 /**
  * Copy a public deck into user's personal space to track individual progress
  * Source: decks/{deckId}
  * Target: users/{userId}/decks/{deckId} + cards
  */
-export const startLearningDeck = onCall(async (request) => {
+export const startLearningDeck = async (request: CallableRequest) => {
   const validationResult = StartLearningDeckRequestSchema.safeParse(
     request.data || {}
   );
@@ -782,12 +783,12 @@ export const startLearningDeck = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to start learning deck");
   }
-});
+};
 
 /**
  * Soft delete a deck - marks as deleted and notifies all users learning it
  */
-export const deleteDeck = onCall(async (request) => {
+export const deleteDeck = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -807,13 +808,13 @@ export const deleteDeck = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "deleteDeck");
   }
-});
+};
 
 /**
  * Check for changes between source deck and user's local copy
  * Returns list of cards with differences
  */
-export const checkCardChanges = onCall(async (request) => {
+export const checkCardChanges = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -830,13 +831,13 @@ export const checkCardChanges = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "checkCardChanges");
   }
-});
+};
 
 /**
  * Synchronize user's local card copies with source deck
  * Options: syncAll (all changes) or syncSelected (specific cardIds)
  */
-export const syncDeckCards = onCall(async (request) => {
+export const syncDeckCards = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -864,12 +865,12 @@ export const syncDeckCards = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "syncDeckCards");
   }
-});
+};
 
 /**
  * Update card content (cardData and tags) - only for source deck authors/editors
  */
-export const updateCardContent = onCall(async (request) => {
+export const updateCardContent = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -887,13 +888,13 @@ export const updateCardContent = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "updateCardContent");
   }
-});
+};
 
 /**
  * Update deck with cards - accepts only changes (no card fetching)
  * Optimized to avoid Firestore reads by accepting client-side diffing
  */
-export const updateDeck = onCall(async (request) => {
+export const updateDeck = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -920,12 +921,12 @@ export const updateDeck = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "updateDeck");
   }
-});
+};
 
 /**
  * Import Anki deck (.apkg file) and convert to Memvocado cards
  */
-export const importAnkiDeck = onCall(async (request) => {
+export const importAnkiDeck = async (request: CallableRequest) => {
   const auth = request.auth;
 
   if (!auth) {
@@ -1103,13 +1104,13 @@ export const importAnkiDeck = onCall(async (request) => {
       }`
     );
   }
-});
+};
 
 /**
  * Record a view for a deck (called when user starts learning)
  * Each user can only count as one view per deck
  */
-export const recordDeckView = onCall(async (request) => {
+export const recordDeckView = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -1129,13 +1130,13 @@ export const recordDeckView = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "recordDeckView");
   }
-});
+};
 
 /**
  * Toggle like on a deck
  * Creates notification for deck creator when liked
  */
-export const toggleDeckLike = onCall(async (request) => {
+export const toggleDeckLike = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -1158,12 +1159,12 @@ export const toggleDeckLike = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "toggleDeckLike");
   }
-});
+};
 
 /**
  * Check if user has liked a deck
  */
-export const checkIfLiked = onCall(async (request) => {
+export const checkIfLiked = async (request: CallableRequest) => {
   const validationResult = CheckIfLikedRequestSchema.safeParse(
     request.data || {}
   );
@@ -1193,13 +1194,13 @@ export const checkIfLiked = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to check if deck is liked");
   }
-});
+};
 
 /**
  * Add a single card to a deck (Quick Add feature)
  * Works for both source decks (owned by user) and learning decks (user's copies)
  */
-export const addCardToDeck = onCall(async (request) => {
+export const addCardToDeck = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -1224,12 +1225,12 @@ export const addCardToDeck = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "addCardToDeck");
   }
-});
+};
 
 /**
  * Search users by username prefix (for editor management)
  */
-export const searchUsers = onCall(async (request) => {
+export const searchUsers = async (request: CallableRequest) => {
   const auth = request.auth;
   if (!auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
@@ -1269,12 +1270,12 @@ export const searchUsers = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to search users");
   }
-});
+};
 
 /**
  * Add an editor to a deck (owner-only)
  */
-export const addDeckEditor = onCall(async (request) => {
+export const addDeckEditor = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -1292,12 +1293,12 @@ export const addDeckEditor = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "addDeckEditor");
   }
-});
+};
 
 /**
  * Remove an editor from a deck (owner-only)
  */
-export const removeDeckEditor = onCall(async (request) => {
+export const removeDeckEditor = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -1315,12 +1316,12 @@ export const removeDeckEditor = onCall(async (request) => {
   } catch (error) {
     mapServiceError(error, "removeDeckEditor");
   }
-});
+};
 
 /**
  * Get editors for a deck
  */
-export const getDeckEditors = onCall(async (request) => {
+export const getDeckEditors = async (request: CallableRequest) => {
   const auth = request.auth;
   if (!auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
@@ -1354,13 +1355,13 @@ export const getDeckEditors = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get deck editors");
   }
-});
+};
 
 /**
  * Check if a card with the given front text already exists in a source deck.
  * Uses cardData.frontLower for case-insensitive matching.
  */
-export const checkDuplicateCardFront = onCall(async (request) => {
+export const checkDuplicateCardFront = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -1387,9 +1388,9 @@ export const checkDuplicateCardFront = onCall(async (request) => {
     logger.error("Error checking duplicate card front", error);
     throw new HttpsError("internal", "Failed to check duplicate");
   }
-});
+};
 
-export const getSourceDeckCard = onCall(async (request) => {
+export const getSourceDeckCard = async (request: CallableRequest) => {
   const parsed = GetSourceDeckCardRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", {
@@ -1408,7 +1409,7 @@ export const getSourceDeckCard = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to get card");
   }
-});
+};
 
 // Suppress unused variable warning for getUserData - it may be used by future functions
 void (getUserData as unknown);
@@ -1417,7 +1418,7 @@ void (getUserData as unknown);
  * Start a new All-in-One learning session.
  * Shuffles all card IDs in the deck and returns the shuffled order + first 100 cards.
  */
-export const startAIOSession = onCall(async (request) => {
+export const startAIOSession = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -1454,12 +1455,12 @@ export const startAIOSession = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to start AIO session");
   }
-});
+};
 
 /**
  * Fetch specific cards by ID (used for AIO session pagination).
  */
-export const getCardsByIds = onCall(async (request) => {
+export const getCardsByIds = async (request: CallableRequest) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
@@ -1482,4 +1483,43 @@ export const getCardsByIds = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to get cards");
   }
-});
+};
+
+export const deckApi = onCall(
+  createDispatcher({
+    createDeckWithCards,
+    getDeckDetails,
+    getDeckCards,
+    getPopularDecks,
+    getUserDeckDetails,
+    getUserDeckCards,
+    getUserDueDeckCards,
+    getDeckDailyStats,
+    getUserNewDeckCards,
+    startLearningSession,
+    getDailyUserStats,
+    resetDeck,
+    flipDeckCards,
+    updateDeckSettings,
+    updateUserDeckSettings,
+    startLearningDeck,
+    deleteDeck,
+    checkCardChanges,
+    syncDeckCards,
+    updateCardContent,
+    updateDeck,
+    importAnkiDeck,
+    recordDeckView,
+    toggleDeckLike,
+    checkIfLiked,
+    addCardToDeck,
+    searchUsers,
+    addDeckEditor,
+    removeDeckEditor,
+    getDeckEditors,
+    checkDuplicateCardFront,
+    getSourceDeckCard,
+    startAIOSession,
+    getCardsByIds,
+  })
+);

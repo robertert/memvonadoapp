@@ -35,7 +35,7 @@
 
 import * as admin from "firebase-admin";
 import { testEnv, cleanup } from "./setup";
-import { waitForFirestore } from "./helpers/testHelpers";
+import { waitForFirestore, wrapAction } from "./helpers/testHelpers";
 import { HttpsError } from "firebase-functions/v2/https";
 
 const db = admin.firestore();
@@ -69,7 +69,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien utworzyć nowy dokument użytkownika gdy nie istnieje", async () => {
-      const wrapped = testEnv.wrap(authHandlers.ensureUserDocument);
+      const wrapped = wrapAction(authHandlers.authApi, "ensureUserDocument");
 
       const mockRequest = {
         auth: {
@@ -117,7 +117,7 @@ describe("authHandlers - Callable Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(authHandlers.ensureUserDocument);
+      const wrapped = wrapAction(authHandlers.authApi, "ensureUserDocument");
 
       const mockRequest = {
         auth: {
@@ -140,7 +140,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy użytkownik nie jest autentykowany", async () => {
-      const wrapped = testEnv.wrap(authHandlers.ensureUserDocument);
+      const wrapped = wrapAction(authHandlers.authApi, "ensureUserDocument");
 
       const mockRequest = {
         auth: null,
@@ -153,7 +153,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien utworzyć dokument z username wygenerowanym z email gdy brak displayName", async () => {
-      const wrapped = testEnv.wrap(authHandlers.ensureUserDocument);
+      const wrapped = wrapAction(authHandlers.authApi, "ensureUserDocument");
 
       const mockRequest = {
         auth: {
@@ -179,7 +179,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien znormalizować username (lowercase, tylko alfanumeryczne i _)", async () => {
-      const wrapped = testEnv.wrap(authHandlers.ensureUserDocument);
+      const wrapped = wrapAction(authHandlers.authApi, "ensureUserDocument");
 
       const mockRequest = {
         auth: {
@@ -203,7 +203,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy email jest pusty (UserSchema wymaga poprawnego emaila)", async () => {
-      const wrapped = testEnv.wrap(authHandlers.ensureUserDocument);
+      const wrapped = wrapAction(authHandlers.authApi, "ensureUserDocument");
 
       const mockRequest = {
         auth: {
@@ -220,7 +220,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien obciąć bardzo długi displayName do 32 znaków", async () => {
-      const wrapped = testEnv.wrap(authHandlers.ensureUserDocument);
+      const wrapped = wrapAction(authHandlers.authApi, "ensureUserDocument");
 
       const longDisplayName = "a".repeat(50);
       const mockRequest = {
@@ -244,7 +244,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien wygenerować user_xxx gdy displayName zawiera tylko znaki specjalne", async () => {
-      const wrapped = testEnv.wrap(authHandlers.ensureUserDocument);
+      const wrapped = wrapAction(authHandlers.authApi, "ensureUserDocument");
 
       const mockRequest = {
         auth: {
@@ -267,7 +267,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien utworzyć dokument z wszystkimi wymaganymi polami zgodnie z UserSchema", async () => {
-      const wrapped = testEnv.wrap(authHandlers.ensureUserDocument);
+      const wrapped = wrapAction(authHandlers.authApi, "ensureUserDocument");
 
       const mockRequest = {
         auth: {
@@ -316,7 +316,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy request.data zawiera nieprawidłowe dane", async () => {
-      const wrapped = testEnv.wrap(authHandlers.ensureUserDocument);
+      const wrapped = wrapAction(authHandlers.authApi, "ensureUserDocument");
 
       const mockRequest = {
         auth: {
@@ -352,7 +352,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien zwrócić isAvailable: true gdy username nie istnieje", async () => {
-      const wrapped = testEnv.wrap(authHandlers.checkUsernameAvailability);
+      const wrapped = wrapAction(authHandlers.authApi, "checkUsernameAvailability");
 
       const mockRequest = {
         data: {
@@ -376,7 +376,7 @@ describe("authHandlers - Callable Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(authHandlers.checkUsernameAvailability);
+      const wrapped = wrapAction(authHandlers.authApi, "checkUsernameAvailability");
 
       const mockRequest = {
         data: {
@@ -390,7 +390,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy username jest za krótkie (< 3 znaki)", async () => {
-      const wrapped = testEnv.wrap(authHandlers.checkUsernameAvailability);
+      const wrapped = wrapAction(authHandlers.authApi, "checkUsernameAvailability");
 
       const mockRequest = {
         data: {
@@ -405,7 +405,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy username jest za długie (> 32 znaki)", async () => {
-      const wrapped = testEnv.wrap(authHandlers.checkUsernameAvailability);
+      const wrapped = wrapAction(authHandlers.authApi, "checkUsernameAvailability");
 
       const mockRequest = {
         data: {
@@ -420,7 +420,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy username zawiera nieprawidłowe znaki", async () => {
-      const wrapped = testEnv.wrap(authHandlers.checkUsernameAvailability);
+      const wrapped = wrapAction(authHandlers.authApi, "checkUsernameAvailability");
 
       const mockRequest = {
         data: {
@@ -447,7 +447,7 @@ describe("authHandlers - Callable Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(authHandlers.checkUsernameAvailability);
+      const wrapped = wrapAction(authHandlers.authApi, "checkUsernameAvailability");
 
       const mockRequest = {
         data: {
@@ -463,7 +463,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy brak username w request.data", async () => {
-      const wrapped = testEnv.wrap(authHandlers.checkUsernameAvailability);
+      const wrapped = wrapAction(authHandlers.authApi, "checkUsernameAvailability");
 
       const mockRequest = {
         data: {},
@@ -476,7 +476,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien zwrócić poprawną strukturę odpowiedzi zgodną ze schematem", async () => {
-      const wrapped = testEnv.wrap(authHandlers.checkUsernameAvailability);
+      const wrapped = wrapAction(authHandlers.authApi, "checkUsernameAvailability");
 
       const mockRequest = {
         data: {
@@ -492,7 +492,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien obsłużyć błędy Firestore gracefully", async () => {
-      const wrapped = testEnv.wrap(authHandlers.checkUsernameAvailability);
+      const wrapped = wrapAction(authHandlers.authApi, "checkUsernameAvailability");
 
       const mockRequest = {
         data: {
@@ -537,7 +537,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien utworzyć nowy dokument użytkownika z danymi onboardingu", async () => {
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: {
@@ -586,7 +586,7 @@ describe("authHandlers - Callable Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: {
@@ -616,7 +616,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy brak interests", async () => {
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: {
@@ -649,7 +649,7 @@ describe("authHandlers - Callable Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: {
@@ -688,7 +688,7 @@ describe("authHandlers - Callable Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: {
@@ -709,7 +709,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien normalizować username do lowercase", async () => {
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: {
@@ -736,7 +736,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy username jest za krótki", async () => {
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: {
@@ -759,7 +759,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy username zawiera nieprawidłowe znaki", async () => {
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       // Test różnych przypadków nieprawidłowych znaków
       const invalidUsernames = [
@@ -791,7 +791,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy username jest za długi", async () => {
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const longUsername = "a".repeat(50); // 50 znaków - schema wymaga max 32, więc zablokuje
       const mockRequest = {
@@ -815,7 +815,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien obciąć username do 32 znaków gdy jest dokładnie na granicy", async () => {
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const longUsername = "a".repeat(32); // Dokładnie max schema - przejdzie walidację
       const mockRequest = {
@@ -858,7 +858,7 @@ describe("authHandlers - Callable Functions", () => {
       });
       await waitForFirestore();
 
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: {
@@ -888,7 +888,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien zapisać interests poprawnie", async () => {
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const customInterests = ["programming", "music", "sports", "reading"];
       const mockRequest = {
@@ -915,7 +915,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien ustawić profileCompleted na true", async () => {
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: {
@@ -940,7 +940,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy request.data zawiera nieprawidłowe dane", async () => {
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: {
@@ -963,7 +963,7 @@ describe("authHandlers - Callable Functions", () => {
     });
 
     it("powinien rzucić błąd gdy użytkownik nie jest autentykowany", async () => {
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: null,
@@ -982,7 +982,7 @@ describe("authHandlers - Callable Functions", () => {
     it("powinien obsłużyć błędy Firestore gracefully", async () => {
       // Ten test wymagałby bardziej zaawansowanego mockowania
       // Dla uproszczenia sprawdzamy czy funkcja zwraca odpowiedni błąd
-      const wrapped = testEnv.wrap(authHandlers.completeOnboarding);
+      const wrapped = wrapAction(authHandlers.authApi, "completeOnboarding");
 
       const mockRequest = {
         auth: {

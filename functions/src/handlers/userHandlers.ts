@@ -1,4 +1,4 @@
-import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import {
   UserSettingsSchema,
@@ -58,6 +58,7 @@ import { UserService } from "../services/UserService";
 import { SeasonService } from "../services/SeasonService";
 import { AvocadoService } from "../services/AvocadoService";
 import { DeckService } from "../services/DeckService";
+import { createDispatcher } from "../utils/dispatch";
 
 const cardRepo = new FirestoreCardRepository();
 const userRepo = new FirestoreUserRepository();
@@ -83,7 +84,7 @@ const handleZodError = (error: unknown, context: string) => {
 /**
  * Aktualizuje streak użytkownika „na żądanie" przy starcie aplikacji.
  */
-export const updateUserStreakOnLogin = onCall(async (request) => {
+export const updateUserStreakOnLogin = async (request: CallableRequest) => {
   const parsedRequest = UpdateUserStreakOnLoginRequestSchema.safeParse(
     request.data
   );
@@ -144,12 +145,12 @@ export const updateUserStreakOnLogin = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to update streak");
   }
-});
+};
 
 /**
  * Aktualizuje streak natychmiast po spełnieniu progu dziennego.
  */
-export const updateUserStreakIfQualified = onCall(async (request) => {
+export const updateUserStreakIfQualified = async (request: CallableRequest) => {
   const parsedRequest = UpdateUserStreakIfQualifiedRequestSchema.safeParse(
     request.data
   );
@@ -193,12 +194,12 @@ export const updateUserStreakIfQualified = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to update streak by threshold");
   }
-});
+};
 
 /**
  * Get user decks with cards
  */
-export const getUserDecks = onCall(async (request) => {
+export const getUserDecks = async (request: CallableRequest) => {
   const parsedRequest = GetUserDecksRequestSchema.safeParse(request.data || {});
   if (!parsedRequest.success) {
     logger.error("getUserDecks: invalid request", {
@@ -223,9 +224,9 @@ export const getUserDecks = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get user decks");
   }
-});
+};
 
-export const undoCard = onCall(async (request) => {
+export const undoCard = async (request: CallableRequest) => {
   const parsedRequest = UndoCardRequestSchema.safeParse(request.data || {});
   if (!parsedRequest.success) {
     logger.error("undoCard: invalid request", {
@@ -263,9 +264,9 @@ export const undoCard = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to undo card");
   }
-});
+};
 
-export const updateCardProgressAllInOne = onCall(async (request) => {
+export const updateCardProgressAllInOne = async (request: CallableRequest) => {
   const parsedRequest = UpdateCardProgressAllInOneRequestSchema.safeParse(
     request.data || {}
   );
@@ -297,12 +298,12 @@ export const updateCardProgressAllInOne = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to update card progress all in one");
   }
-});
+};
 
 /**
  * Update card progress after review
  */
-export const updateCardProgress = onCall(async (request) => {
+export const updateCardProgress = async (request: CallableRequest) => {
   const parsedRequest = UpdateCardProgressRequestSchema.safeParse(
     request.data || {}
   );
@@ -354,12 +355,12 @@ export const updateCardProgress = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to update card progress");
   }
-});
+};
 
 /**
  * Get user progress and statistics
  */
-export const getUserProgress = onCall(async (request) => {
+export const getUserProgress = async (request: CallableRequest) => {
   const parsedRequest = GetUserProgressRequestSchema.safeParse(
     request.data || {}
   );
@@ -390,12 +391,12 @@ export const getUserProgress = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get user progress");
   }
-});
+};
 
 /**
  * Get user settings
  */
-export const getUserSettings = onCall(async (request) => {
+export const getUserSettings = async (request: CallableRequest) => {
   const parsedRequest = GetUserSettingsRequestSchema.safeParse(
     request.data || {}
   );
@@ -423,12 +424,12 @@ export const getUserSettings = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get user settings");
   }
-});
+};
 
 /**
  * Return server authoritative time
  */
-export const serverNow = onCall(async () => {
+export const serverNow = async () => {
   const now = new Date();
   const rawResponse = {
     nowMs: now.getTime(),
@@ -445,12 +446,12 @@ export const serverNow = onCall(async () => {
     }
     throw new HttpsError("internal", "Failed to get server time");
   }
-});
+};
 
 /**
  * Get or initialize current season (weekly windows, server-defined)
  */
-export const getCurrentSeason = onCall(async () => {
+export const getCurrentSeason = async () => {
   try {
     const season = await seasonService.getOrInitializeSeason();
     const validatedResponse = GetCurrentSeasonResponseSchema.parse(season);
@@ -463,12 +464,12 @@ export const getCurrentSeason = onCall(async () => {
     }
     throw new HttpsError("internal", "Failed to get current season");
   }
-});
+};
 
 /**
  * Submit points for current season (authoritative, server-timestamped)
  */
-export const submitPoints = onCall(async (request) => {
+export const submitPoints = async (request: CallableRequest) => {
   const parsedRequest = SubmitPointsRequestSchema.safeParse(request.data || {});
   if (!parsedRequest.success) {
     logger.error("submitPoints: invalid request", {
@@ -490,12 +491,12 @@ export const submitPoints = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to submit points");
   }
-});
+};
 
 /**
  * Close current season and publish simple leaderboard snapshot
  */
-export const weeklyRollOver = onCall(async () => {
+export const weeklyRollOver = async () => {
   try {
     const { nextSeasonId } = await seasonService.rollOverSeason();
     const validatedResponse = ApiWeeklyRollOverResponseSchema.parse({
@@ -513,12 +514,12 @@ export const weeklyRollOver = onCall(async () => {
     }
     throw new HttpsError("internal", "Failed to roll over season");
   }
-});
+};
 
 /**
  * Update user settings
  */
-export const updateUserSettings = onCall(async (request) => {
+export const updateUserSettings = async (request: CallableRequest) => {
   const parsedRequest = UpdateUserSettingsRequestSchema.safeParse(
     request.data || {}
   );
@@ -546,12 +547,12 @@ export const updateUserSettings = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to update user settings");
   }
-});
+};
 
 /**
  * Get user profile with full information
  */
-export const getUserProfile = onCall(async (request) => {
+export const getUserProfile = async (request: CallableRequest) => {
   const parsedRequest = GetUserProfileRequestSchema.safeParse(
     request.data || {}
   );
@@ -582,12 +583,12 @@ export const getUserProfile = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get user profile");
   }
-});
+};
 
 /**
  * Get user activity heatmap data
  */
-export const getUserActivityHeatmap = onCall(async (request) => {
+export const getUserActivityHeatmap = async (request: CallableRequest) => {
   const parsedRequest = GetUserActivityHeatmapRequestSchema.safeParse(
     request.data || {}
   );
@@ -614,12 +615,12 @@ export const getUserActivityHeatmap = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get user activity heatmap");
   }
-});
+};
 
 /**
  * Get user awards
  */
-export const getUserAwards = onCall(async (request) => {
+export const getUserAwards = async (request: CallableRequest) => {
   const parsedRequest = GetUserAwardsRequestSchema.safeParse(
     request.data || {}
   );
@@ -646,12 +647,12 @@ export const getUserAwards = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get user awards");
   }
-});
+};
 
 /**
  * Get public user profile (for viewing other users)
  */
-export const getPublicUserProfile = onCall(async (request) => {
+export const getPublicUserProfile = async (request: CallableRequest) => {
   const auth = request.auth;
   if (!auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
@@ -684,12 +685,12 @@ export const getPublicUserProfile = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get public user profile");
   }
-});
+};
 
 /**
  * Toggle follow/unfollow a user
  */
-export const toggleFollow = onCall(async (request) => {
+export const toggleFollow = async (request: CallableRequest) => {
   const auth = request.auth;
   if (!auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
@@ -727,12 +728,12 @@ export const toggleFollow = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to toggle follow");
   }
-});
+};
 
 /**
  * Check if current user is an admin
  */
-export const isCurrentUserAdmin = onCall(async (request) => {
+export const isCurrentUserAdmin = async (request: CallableRequest) => {
   const auth = request.auth;
   if (!auth) {
     throw new HttpsError("unauthenticated", "Authentication required");
@@ -751,12 +752,12 @@ export const isCurrentUserAdmin = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to check admin status");
   }
-});
+};
 
 /**
  * Get user by username (for deep link resolution — no auth required)
  */
-export const getUserByUsername = onCall(async (request) => {
+export const getUserByUsername = async (request: CallableRequest) => {
   const parsedRequest = GetUserByUsernameRequestSchema.safeParse(
     request.data || {}
   );
@@ -782,4 +783,29 @@ export const getUserByUsername = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to get user by username");
   }
-});
+};
+
+export const userApi = onCall(
+  createDispatcher({
+    updateUserStreakOnLogin,
+    updateUserStreakIfQualified,
+    getUserDecks,
+    undoCard,
+    updateCardProgressAllInOne,
+    updateCardProgress,
+    getUserProgress,
+    getUserSettings,
+    serverNow,
+    getCurrentSeason,
+    submitPoints,
+    weeklyRollOver,
+    updateUserSettings,
+    getUserProfile,
+    getUserActivityHeatmap,
+    getUserAwards,
+    getPublicUserProfile,
+    toggleFollow,
+    isCurrentUserAdmin,
+    getUserByUsername,
+  })
+);

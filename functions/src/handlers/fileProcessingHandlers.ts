@@ -1,4 +1,4 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import {
   ProcessFileRequestSchema,
@@ -14,12 +14,11 @@ import {
 } from "memvocado-types/schemas/api/ocr";
 import { serializeTimestamps } from "../utils/serialization";
 import { FileProcessingService } from "../services/FileProcessingService";
+import { createDispatcher } from "../utils/dispatch";
 
 const fileProcessingService = new FileProcessingService();
 
-export const processFile = onCall(
-  { memory: "1GiB", timeoutSeconds: 120 },
-  async (request) => {
+export const processFile = async (request: CallableRequest) => {
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Authentication required");
     }
@@ -49,12 +48,9 @@ export const processFile = onCall(
       logger.error("File processing failed", error);
       throw new HttpsError("internal", "Nie udało się przetworzyć pliku", { issues: error });
     }
-  }
-);
+  };
 
-export const scanDocument = onCall(
-  { memory: "512MiB", timeoutSeconds: 60 },
-  async (request) => {
+export const scanDocument = async (request: CallableRequest) => {
     const parsed = ScanDocumentRequestSchema.safeParse(request.data || {});
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -74,12 +70,9 @@ export const scanDocument = onCall(
       logger.error("Scan document failed", error);
       throw new HttpsError("internal", "Failed to scan document", { issues: error });
     }
-  }
-);
+  };
 
-export const extractTextFromImage = onCall(
-  { memory: "256MiB", timeoutSeconds: 30 },
-  async (request) => {
+export const extractTextFromImage = async (request: CallableRequest) => {
     const parsed = ExtractTextFromImageRequestSchema.safeParse(request.data || {});
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -103,5 +96,6 @@ export const extractTextFromImage = onCall(
       const response = { success: false, text: null, error: "Nie udalo sie odczytac tekstu z obrazu. Sprobuj ponownie." };
       return serializeTimestamps(ExtractTextFromImageResponseSchema.parse(response));
     }
-  }
-);
+  };
+
+export const fileApi = onCall({ memory: "1GiB", timeoutSeconds: 120 }, createDispatcher({ processFile, scanDocument, extractTextFromImage }));

@@ -3,6 +3,7 @@ import {
   httpsCallable,
   httpsCallableFromURL,
   connectFunctionsEmulator,
+  type HttpsCallable,
 } from "firebase/functions";
 import {
   onAuthStateChanged,
@@ -291,11 +292,79 @@ import {
   AvoLanguage,
 } from "@/types/schemas/api/avoHelper";
 
+// ── Domain dispatcher routing ────────────────────────────────────────────────
+// Backend callables are consolidated into one dispatcher per domain (deckApi,
+// userApi, ...) that routes by an `action` field. Each method below is written
+// as if calling an individual callable; `domainCallable` transparently routes
+// it to the right dispatcher with `{ action, ...data }`. Method signatures and
+// response validation are unchanged, so call sites need no changes.
+const DOMAIN_ACTIONS: Record<string, string[]> = {
+  authApi: ["ensureUserDocument", "checkUsernameAvailability", "completeOnboarding"],
+  avoQueryApi: ["avoQuery", "getAvoQueryLimit"],
+  avocadoApi: ["getAvocadoStatus", "harvestAvocado", "getAvocadoConfig"],
+  deckApi: [
+    "createDeckWithCards", "getDeckDetails", "getDeckCards", "getPopularDecks",
+    "getUserDeckDetails", "getUserDeckCards", "getUserDueDeckCards", "getDeckDailyStats",
+    "getUserNewDeckCards", "startLearningSession", "getDailyUserStats", "resetDeck",
+    "flipDeckCards", "updateDeckSettings", "updateUserDeckSettings", "startLearningDeck",
+    "deleteDeck", "checkCardChanges", "syncDeckCards", "updateCardContent", "updateDeck",
+    "importAnkiDeck", "recordDeckView", "toggleDeckLike", "checkIfLiked", "addCardToDeck",
+    "searchUsers", "addDeckEditor", "removeDeckEditor", "getDeckEditors",
+    "checkDuplicateCardFront", "getSourceDeckCard", "startAIOSession", "getCardsByIds",
+  ],
+  fileApi: ["processFile", "scanDocument", "extractTextFromImage"],
+  leagueApi: ["getLeagueInfo", "getAllLeaguesInfo", "getUserGroup", "updateUserLeague"],
+  notificationApi: [
+    "getNotifications", "markNotificationRead", "createNotification",
+    "notifyStreakBroken", "notifySeasonEnd",
+  ],
+  rankingApi: ["getLeaderboard", "getUserRanking", "getFollowingRankings", "assignUserToGroup"],
+  searchApi: ["searchDecks", "getSearchLogs"],
+  translationApi: ["translateText", "getTranslationLimit", "getTranslationSuggestions"],
+  userApi: [
+    "updateUserStreakOnLogin", "updateUserStreakIfQualified", "getUserDecks", "undoCard",
+    "updateCardProgressAllInOne", "updateCardProgress", "getUserProgress", "getUserSettings",
+    "serverNow", "getCurrentSeason", "submitPoints", "weeklyRollOver", "updateUserSettings",
+    "getUserProfile", "getUserActivityHeatmap", "getUserAwards", "getPublicUserProfile",
+    "toggleFollow", "isCurrentUserAdmin", "getUserByUsername",
+  ],
+};
+
+const ACTION_TO_DISPATCHER: Record<string, string> = Object.entries(
+  DOMAIN_ACTIONS
+).reduce((acc, [dispatcher, actions]) => {
+  for (const action of actions) acc[action] = dispatcher;
+  return acc;
+}, {} as Record<string, string>);
+
+/**
+ * Drop-in replacement for `httpsCallable(functions, name)`. If `name` belongs to
+ * a domain dispatcher, returns a callable that invokes that dispatcher with
+ * `{ action: name, ...data }`; otherwise falls back to calling `name` directly
+ * (e.g. a callable with no consolidated dispatcher). The returned callable's
+ * `.data` is the handler's return value, exactly as before.
+ */
+function domainCallable<Req, Res>(
+  _functions: unknown,
+  name: string
+): HttpsCallable<Req, Res> {
+  const dispatcher = ACTION_TO_DISPATCHER[name];
+  if (!dispatcher) {
+    return httpsCallable<Req, Res>(functions, name);
+  }
+  const inner = httpsCallable<Record<string, unknown>, Res>(functions, dispatcher);
+  return ((data?: Req) =>
+    inner({
+      action: name,
+      ...((data as Record<string, unknown>) ?? {}),
+    })) as unknown as HttpsCallable<Req, Res>;
+}
+
 // Cloud Functions calls
 export const cloudFunctions = {
   // Check username availability
   checkUsernameAvailability: async (username: string) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       CheckUsernameAvailabilityRequest,
       CheckUsernameAvailabilityResponse
     >(functions, "checkUsernameAvailability");
@@ -312,7 +381,7 @@ export const cloudFunctions = {
 
   // Ensure user document exists - tworzy podstawowy dokument po rejestracji
   ensureUserDocument: async () => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       EnsureUserDocumentRequest,
       EnsureUserDocumentResponse
     >(functions, "ensureUserDocument");
@@ -333,7 +402,7 @@ export const cloudFunctions = {
     photoUrl?: string;
     interests: string[];
   }) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       CompleteOnboardingRequest,
       CompleteOnboardingResponse
     >(functions, "completeOnboarding");
@@ -350,7 +419,7 @@ export const cloudFunctions = {
 
   // Server authoritative time
   serverNow: async () => {
-    const fn = httpsCallable<Record<string, never>, ServerNow>(
+    const fn = domainCallable<Record<string, never>, ServerNow>(
       functions,
       "serverNow"
     );
@@ -364,7 +433,7 @@ export const cloudFunctions = {
   },
 
   updateUserStreakIfQualified: async () => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       UpdateUserStreakIfQualifiedRequest,
       UpdateUserStreakIfQualifiedResponse
     >(functions, "updateUserStreakIfQualified");
@@ -381,7 +450,7 @@ export const cloudFunctions = {
 
   // Current season window (weekly)
   getCurrentSeason: async () => {
-    const fn = httpsCallable<Record<string, never>, GetCurrentSeasonResponse>(
+    const fn = domainCallable<Record<string, never>, GetCurrentSeasonResponse>(
       functions,
       "getCurrentSeason"
     );
@@ -400,7 +469,7 @@ export const cloudFunctions = {
     userId?: string,
     limit: number = 20
   ) => {
-    const searchDecksFunction = httpsCallable<
+    const searchDecksFunction = domainCallable<
       SearchDecksRequest,
       SearchDecksResponse
     >(functions, "searchDecks");
@@ -420,7 +489,7 @@ export const cloudFunctions = {
 
   // Get public deck details only (without cards)
   getDeckDetails: async (deckId: string) => {
-    const getDeckDetailsFunction = httpsCallable<
+    const getDeckDetailsFunction = domainCallable<
       GetDeckDetailsRequest,
       GetDeckDetailsResponse
     >(functions, "getDeckDetails");
@@ -439,7 +508,7 @@ export const cloudFunctions = {
     limit: number = 20,
     startAfter: string | null = null
   ) => {
-    const getDeckCardsFunction = httpsCallable<
+    const getDeckCardsFunction = domainCallable<
       GetDeckCardsRequest,
       GetDeckCardsResponse
     >(functions, "getDeckCards");
@@ -454,7 +523,7 @@ export const cloudFunctions = {
 
   // Get user decks with cards
   getUserDecks: async (userId: string) => {
-    const getUserDecksFunction = httpsCallable<
+    const getUserDecksFunction = domainCallable<
       GetUserDecksRequest,
       GetUserDecksResponse
     >(functions, "getUserDecks");
@@ -468,7 +537,7 @@ export const cloudFunctions = {
   },
 
   scanDocument: async (storagePath: string, mimeType: string) => {
-    const scanDocumentFunction = httpsCallable<
+    const scanDocumentFunction = domainCallable<
       ScanDocumentRequest,
       ScanDocumentResponse
     >(functions, "scanDocument");
@@ -489,7 +558,7 @@ export const cloudFunctions = {
     fileName?: string,
     detail: "low" | "medium" | "high" = "medium"
   ) => {
-    const fn = httpsCallable<ProcessFileRequest, ProcessFileResponse>(
+    const fn = domainCallable<ProcessFileRequest, ProcessFileResponse>(
       functions,
       "processFile"
     );
@@ -504,7 +573,7 @@ export const cloudFunctions = {
 
   // Undo card
   undoCard: async (deckId: string, card: Card, dailyStats: DailyStats) => {
-    const undoCardFunction = httpsCallable<UndoCardRequest, UndoCardResponse>(
+    const undoCardFunction = domainCallable<UndoCardRequest, UndoCardResponse>(
       functions,
       "undoCard"
     );
@@ -519,7 +588,7 @@ export const cloudFunctions = {
 
   // Get daily user stats
   getDailyUserStats: async () => {
-    const getDailyUserStatsFunction = httpsCallable<
+    const getDailyUserStatsFunction = domainCallable<
       GetDailyUserStatsRequest,
       GetDailyUserStatsResponse
     >(functions, "getDailyUserStats");
@@ -542,7 +611,7 @@ export const cloudFunctions = {
     dailyStats?: DailyStats,
     direction?: "forward" | "reverse"
   ) => {
-    const updateCardProgressFunction = httpsCallable<
+    const updateCardProgressFunction = domainCallable<
       UpdateCardProgressRequest,
       SuccessResponse
     >(functions, "updateCardProgress");
@@ -564,7 +633,7 @@ export const cloudFunctions = {
 
   // Update card progress all in one
   updateCardProgressAllInOne: async (isIncrement: boolean) => {
-    const updateCardProgressAllInOneFunction = httpsCallable<
+    const updateCardProgressAllInOneFunction = domainCallable<
       UpdateCardProgressAllInOneRequest,
       UpdateCardProgressAllInOneResponse
     >(functions, "updateCardProgressAllInOne");
@@ -578,7 +647,7 @@ export const cloudFunctions = {
   },
   // Create deck with cards in bulk
   createDeckWithCards: async (deckData: DeckCore, cards: CardCore[]) => {
-    const createDeckFunction = httpsCallable<
+    const createDeckFunction = domainCallable<
       CreateDeckWithCardsRequest,
       CreateDeckWithCardsResponse
     >(functions, "createDeckWithCards");
@@ -595,7 +664,7 @@ export const cloudFunctions = {
 
   // Get user search logs
   getSearchLogs: async (userId: string) => {
-    const getSearchLogsFunction = httpsCallable<
+    const getSearchLogsFunction = domainCallable<
       GetSearchLogsRequest,
       GetSearchLogsResponse
     >(functions, "getSearchLogs");
@@ -610,7 +679,7 @@ export const cloudFunctions = {
 
   // Get user progress and statistics
   getUserProgress: async (userId: string) => {
-    const getUserProgressFunction = httpsCallable<
+    const getUserProgressFunction = domainCallable<
       GetUserProgressRequest,
       GetUserProgressResponse
     >(functions, "getUserProgress");
@@ -625,7 +694,7 @@ export const cloudFunctions = {
 
   // Update user's streak on app launch (timezone-aware)
   updateUserStreakOnLogin: async () => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       UpdateUserStreakOnLoginRequest,
       UpdateUserStreakOnLoginResponse
     >(functions, "updateUserStreakOnLogin");
@@ -642,7 +711,7 @@ export const cloudFunctions = {
 
   // Get user settings
   getUserSettings: async (userId: string) => {
-    const getUserSettingsFunction = httpsCallable<
+    const getUserSettingsFunction = domainCallable<
       GetUserSettingsRequest,
       GetUserSettingsResponse
     >(functions, "getUserSettings");
@@ -657,7 +726,7 @@ export const cloudFunctions = {
 
   // Get popular public decks
   getPopularDecks: async (limit: number = 8) => {
-    const fn = httpsCallable<GetPopularDecksRequest, GetPopularDecksResponse>(
+    const fn = domainCallable<GetPopularDecksRequest, GetPopularDecksResponse>(
       functions,
       "getPopularDecks"
     );
@@ -672,7 +741,7 @@ export const cloudFunctions = {
 
   // Reset deck progress
   resetDeck: async (deckId: string) => {
-    const resetDeckFunction = httpsCallable<ResetDeckRequest, SuccessResponse>(
+    const resetDeckFunction = domainCallable<ResetDeckRequest, SuccessResponse>(
       functions,
       "resetDeck"
     );
@@ -687,7 +756,7 @@ export const cloudFunctions = {
 
   // Flip all cards in a deck (permanently swap front ↔ back)
   flipDeckCards: async (deckId: string) => {
-    const fn = httpsCallable<FlipDeckCardsRequest, SuccessResponse>(
+    const fn = domainCallable<FlipDeckCardsRequest, SuccessResponse>(
       functions,
       "flipDeckCards"
     );
@@ -702,7 +771,7 @@ export const cloudFunctions = {
 
   // Update deck settings
   updateDeckSettings: async (deckId: string, deck: Deck) => {
-    const updateDeckSettingsFunction = httpsCallable<
+    const updateDeckSettingsFunction = domainCallable<
       UpdateDeckSettingsRequest,
       SuccessResponse
     >(functions, "updateDeckSettings");
@@ -719,7 +788,7 @@ export const cloudFunctions = {
     deckId: string,
     settings: DeckSettingsUpdate
   ) => {
-    const updateUserDeckSettingsFunction = httpsCallable<
+    const updateUserDeckSettingsFunction = domainCallable<
       UpdateUserDeckSettingsRequest,
       SuccessResponse
     >(functions, "updateUserDeckSettings");
@@ -737,7 +806,7 @@ export const cloudFunctions = {
 
   // Copy public deck into user's space to start learning
   startLearningDeck: async (deckId: string) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       StartLearningDeckRequest,
       StartLearningDeckResponse
     >(functions, "startLearningDeck");
@@ -754,7 +823,7 @@ export const cloudFunctions = {
 
   // Delete deck (soft delete)
   deleteDeck: async (deckId: string) => {
-    const fn = httpsCallable<DeleteDeckRequest, DeleteDeckResponse>(
+    const fn = domainCallable<DeleteDeckRequest, DeleteDeckResponse>(
       functions,
       "deleteDeck"
     );
@@ -769,7 +838,7 @@ export const cloudFunctions = {
 
   // Check for card changes between source and local copy
   checkCardChanges: async (deckId: string) => {
-    const fn = httpsCallable<CheckCardChangesRequest, CheckCardChangesResponse>(
+    const fn = domainCallable<CheckCardChangesRequest, CheckCardChangesResponse>(
       functions,
       "checkCardChanges"
     );
@@ -788,7 +857,7 @@ export const cloudFunctions = {
     syncAll: boolean = false,
     cardIds: string[] = []
   ) => {
-    const fn = httpsCallable<SyncDeckCardsRequest, SyncDeckCardsResponse>(
+    const fn = domainCallable<SyncDeckCardsRequest, SyncDeckCardsResponse>(
       functions,
       "syncDeckCards"
     );
@@ -803,7 +872,7 @@ export const cloudFunctions = {
 
   // User deck APIs
   getUserDeckDetails: async (deckId: string) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       GetUserDeckDetailsRequest,
       GetUserDeckDetailsResponse
     >(functions, "getUserDeckDetails");
@@ -822,7 +891,7 @@ export const cloudFunctions = {
     limit: number = 20,
     startAfter?: string
   ) => {
-    const fn = httpsCallable<GetUserDeckCardsRequest, GetUserDeckCardsResponse>(
+    const fn = domainCallable<GetUserDeckCardsRequest, GetUserDeckCardsResponse>(
       functions,
       "getUserDeckCards"
     );
@@ -835,7 +904,7 @@ export const cloudFunctions = {
     return validatedData.data;
   },
   getUserDueDeckCards: async (deckId: string) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       GetUserDueDeckCardsRequest,
       GetUserDueDeckCardsResponse
     >(functions, "getUserDueDeckCards");
@@ -850,7 +919,7 @@ export const cloudFunctions = {
     return validatedData.data;
   },
   getUserNewDeckCards: async (deckId: string) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       GetUserNewDeckCardsRequest,
       GetUserNewDeckCardsResponse
     >(functions, "getUserNewDeckCards");
@@ -866,7 +935,7 @@ export const cloudFunctions = {
   },
 
   startLearningSession: async (deckId: string) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       StartLearningSessionRequest,
       StartLearningSessionResponse
     >(functions, "startLearningSession");
@@ -882,7 +951,7 @@ export const cloudFunctions = {
   },
 
   getDeckDailyStats: async (deckId: string) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       GetDeckDailyStatsRequest,
       GetDeckDailyStatsResponse
     >(functions, "getDeckDailyStats");
@@ -899,7 +968,7 @@ export const cloudFunctions = {
 
   // Update user settings
   updateUserSettings: async (userId: string, settings: UserSettings) => {
-    const updateUserSettingsFunction = httpsCallable<
+    const updateUserSettingsFunction = domainCallable<
       UpdateUserSettingsRequest,
       SuccessResponse
     >(functions, "updateUserSettings");
@@ -914,7 +983,7 @@ export const cloudFunctions = {
 
   // Get user profile
   getUserProfile: async (userId: string) => {
-    const getUserProfileFunction = httpsCallable<
+    const getUserProfileFunction = domainCallable<
       GetUserProfileRequest,
       GetUserProfileResponse
     >(functions, "getUserProfile");
@@ -929,7 +998,7 @@ export const cloudFunctions = {
 
   // Get user activity heatmap
   getUserActivityHeatmap: async (userId: string, weeks: number = 16) => {
-    const getUserActivityHeatmapFunction = httpsCallable<
+    const getUserActivityHeatmapFunction = domainCallable<
       GetUserActivityHeatmapRequest,
       GetUserActivityHeatmapResponse
     >(functions, "getUserActivityHeatmap");
@@ -946,7 +1015,7 @@ export const cloudFunctions = {
 
   // Get user awards
   getUserAwards: async (userId: string) => {
-    const getUserAwardsFunction = httpsCallable<
+    const getUserAwardsFunction = domainCallable<
       GetUserAwardsRequest,
       GetUserAwardsResponse
     >(functions, "getUserAwards");
@@ -961,7 +1030,7 @@ export const cloudFunctions = {
 
   // Submit points for current season
   submitPoints: async (userId: string, delta: number) => {
-    const fn = httpsCallable<SubmitPointsRequest, SubmitPointsResponse>(
+    const fn = domainCallable<SubmitPointsRequest, SubmitPointsResponse>(
       functions,
       "submitPoints"
     );
@@ -976,7 +1045,7 @@ export const cloudFunctions = {
 
   // Weekly season roll-over
   weeklyRollOver: async () => {
-    const fn = httpsCallable<Record<string, never>, WeeklyRollOverResponse>(
+    const fn = domainCallable<Record<string, never>, WeeklyRollOverResponse>(
       functions,
       "weeklyRollOver"
     );
@@ -991,7 +1060,7 @@ export const cloudFunctions = {
 
   // Get friends streaks
   getFriendsStreaks: async (userId: string) => {
-    const getFriendsStreaksFunction = httpsCallable<
+    const getFriendsStreaksFunction = domainCallable<
       GetFriendsStreaksRequest,
       GetFriendsStreaksResponse
     >(functions, "getFriendsStreaks");
@@ -1008,7 +1077,7 @@ export const cloudFunctions = {
 
   // Get leaderboard (user's group ranking)
   getLeaderboard: async (userId: string, seasonId?: string) => {
-    const getLeaderboardFunction = httpsCallable<
+    const getLeaderboardFunction = domainCallable<
       GetLeaderboardRequest,
       GetLeaderboardResponse
     >(functions, "getLeaderboard");
@@ -1023,7 +1092,7 @@ export const cloudFunctions = {
 
   // Get user ranking in their group
   getUserRanking: async (userId: string, seasonId?: string) => {
-    const getUserRankingFunction = httpsCallable<
+    const getUserRankingFunction = domainCallable<
       GetUserRankingRequest,
       GetUserRankingResponse
     >(functions, "getUserRanking");
@@ -1038,7 +1107,7 @@ export const cloudFunctions = {
 
   // Get following rankings (friends in their groups)
   getFollowingRankings: async (userId: string, seasonId?: string) => {
-    const getFollowingRankingsFunction = httpsCallable<
+    const getFollowingRankingsFunction = domainCallable<
       GetFollowingRankingsRequest,
       GetFollowingRankingsResponse
     >(functions, "getFollowingRankings");
@@ -1055,7 +1124,7 @@ export const cloudFunctions = {
 
   // Get notifications
   getNotifications: async (userId: string, limit: number = 50) => {
-    const getNotificationsFunction = httpsCallable<
+    const getNotificationsFunction = domainCallable<
       GetNotificationsRequest,
       GetNotificationsResponse
     >(functions, "getNotifications");
@@ -1070,7 +1139,7 @@ export const cloudFunctions = {
 
   // Mark notification as read
   markNotificationRead: async (userId: string, notificationId: string) => {
-    const markNotificationReadFunction = httpsCallable<
+    const markNotificationReadFunction = domainCallable<
       MarkNotificationReadRequest,
       MarkNotificationReadResponse
     >(functions, "markNotificationRead");
@@ -1090,7 +1159,7 @@ export const cloudFunctions = {
 
   // Get league info
   getLeagueInfo: async (leagueNumber: number) => {
-    const getLeagueInfoFunction = httpsCallable<
+    const getLeagueInfoFunction = domainCallable<
       GetLeagueInfoRequest,
       GetLeagueInfoResponse
     >(functions, "getLeagueInfo");
@@ -1105,7 +1174,7 @@ export const cloudFunctions = {
 
   // Get all leagues info
   getAllLeaguesInfo: async () => {
-    const getAllLeaguesInfoFunction = httpsCallable<
+    const getAllLeaguesInfoFunction = domainCallable<
       Record<string, never>,
       GetAllLeaguesInfoResponse
     >(functions, "getAllLeaguesInfo");
@@ -1122,7 +1191,7 @@ export const cloudFunctions = {
 
   // Get user group info
   getUserGroup: async (userId: string, seasonId?: string) => {
-    const getUserGroupFunction = httpsCallable<
+    const getUserGroupFunction = domainCallable<
       GetUserGroupRequest,
       GetUserGroupResponse
     >(functions, "getUserGroup");
@@ -1141,7 +1210,7 @@ export const cloudFunctions = {
     cardId: string,
     cardData: CardCore
   ) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       UpdateCardContentRequest,
       UpdateCardContentResponse
     >(functions, "updateCardContent");
@@ -1166,7 +1235,7 @@ export const cloudFunctions = {
       deleted: string[];
     }
   ) => {
-    const updateDeckFunction = httpsCallable<
+    const updateDeckFunction = domainCallable<
       UpdateDeckRequest,
       UpdateDeckResponse
     >(functions, "updateDeck");
@@ -1185,7 +1254,7 @@ export const cloudFunctions = {
 
   // Import Anki deck (.apkg file)
   importAnkiDeck: async (storagePath: string, title?: string) => {
-    const fn = httpsCallable<ImportAnkiDeckRequest, ImportAnkiDeckResponse>(
+    const fn = domainCallable<ImportAnkiDeckRequest, ImportAnkiDeckResponse>(
       functions,
       "importAnkiDeck"
     );
@@ -1200,7 +1269,7 @@ export const cloudFunctions = {
 
   // Record a deck view (called when user starts learning)
   recordDeckView: async (deckId: string) => {
-    const fn = httpsCallable<RecordDeckViewRequest, RecordDeckViewResponse>(
+    const fn = domainCallable<RecordDeckViewRequest, RecordDeckViewResponse>(
       functions,
       "recordDeckView"
     );
@@ -1215,7 +1284,7 @@ export const cloudFunctions = {
 
   // Toggle like on a deck
   toggleDeckLike: async (deckId: string) => {
-    const fn = httpsCallable<ToggleDeckLikeRequest, ToggleDeckLikeResponse>(
+    const fn = domainCallable<ToggleDeckLikeRequest, ToggleDeckLikeResponse>(
       functions,
       "toggleDeckLike"
     );
@@ -1230,7 +1299,7 @@ export const cloudFunctions = {
 
   // Check if user has liked a deck
   checkIfLiked: async (deckId: string) => {
-    const fn = httpsCallable<CheckIfLikedRequest, CheckIfLikedResponse>(
+    const fn = domainCallable<CheckIfLikedRequest, CheckIfLikedResponse>(
       functions,
       "checkIfLiked"
     );
@@ -1249,7 +1318,7 @@ export const cloudFunctions = {
 
   // Get avocado growth status
   getAvocadoStatus: async () => {
-    const fn = httpsCallable<GetAvocadoStatusRequest, GetAvocadoStatusResponse>(
+    const fn = domainCallable<GetAvocadoStatusRequest, GetAvocadoStatusResponse>(
       functions,
       "getAvocadoStatus"
     );
@@ -1264,7 +1333,7 @@ export const cloudFunctions = {
 
   // Harvest avocado (roll gacha for skin)
   harvestAvocado: async () => {
-    const fn = httpsCallable<HarvestAvocadoRequest, HarvestAvocadoResponse>(
+    const fn = domainCallable<HarvestAvocadoRequest, HarvestAvocadoResponse>(
       functions,
       "harvestAvocado"
     );
@@ -1279,7 +1348,7 @@ export const cloudFunctions = {
 
   // Get avocado config (skin pool)
   getAvocadoConfig: async () => {
-    const fn = httpsCallable<GetAvocadoConfigRequest, GetAvocadoConfigResponse>(
+    const fn = domainCallable<GetAvocadoConfigRequest, GetAvocadoConfigResponse>(
       functions,
       "getAvocadoConfig"
     );
@@ -1302,7 +1371,7 @@ export const cloudFunctions = {
     cardData: { front: string; back?: string },
     source?: "widget" | "ocr" | "deeplink" | "manual"
   ) => {
-    const fn = httpsCallable<AddCardToDeckRequest, AddCardToDeckResponse>(
+    const fn = domainCallable<AddCardToDeckRequest, AddCardToDeckResponse>(
       functions,
       "addCardToDeck"
     );
@@ -1325,7 +1394,7 @@ export const cloudFunctions = {
     front: string,
     excludeCardId?: string
   ) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       CheckDuplicateCardFrontRequest,
       CheckDuplicateCardFrontResponse
     >(functions, "checkDuplicateCardFront");
@@ -1342,7 +1411,7 @@ export const cloudFunctions = {
 
   // Fetch a single card from a source deck by ID
   getSourceDeckCard: async (deckId: string, cardId: string) => {
-    const fn = httpsCallable<GetSourceDeckCardRequest, GetSourceDeckCardResponse>(
+    const fn = domainCallable<GetSourceDeckCardRequest, GetSourceDeckCardResponse>(
       functions,
       "getSourceDeckCard"
     );
@@ -1365,7 +1434,7 @@ export const cloudFunctions = {
     fromLanguage: SupportedLanguage,
     toLanguage: SupportedLanguage
   ) => {
-    const fn = httpsCallable<TranslateTextRequest, TranslateTextResponse>(
+    const fn = domainCallable<TranslateTextRequest, TranslateTextResponse>(
       functions,
       "translateText"
     );
@@ -1380,7 +1449,7 @@ export const cloudFunctions = {
 
   // Get user's translation usage limit status
   getTranslationLimit: async () => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       GetTranslationLimitRequest,
       GetTranslationLimitResponse
     >(functions, "getTranslationLimit");
@@ -1401,7 +1470,7 @@ export const cloudFunctions = {
     fromLanguage: SupportedLanguage;
     toLanguage: SupportedLanguage;
   }) => {
-    const fn = httpsCallable<GetTranslationSuggestionsRequest, GetTranslationSuggestionsResponse>(
+    const fn = domainCallable<GetTranslationSuggestionsRequest, GetTranslationSuggestionsResponse>(
       functions,
       "getTranslationSuggestions"
     );
@@ -1420,7 +1489,7 @@ export const cloudFunctions = {
 
   // Extract text from an image using Gemini Vision
   extractTextFromImage: async (storagePath: string, mimeType: string = "image/jpeg") => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       ExtractTextFromImageRequest,
       ExtractTextFromImageResponse
     >(functions, "extractTextFromImage");
@@ -1445,7 +1514,7 @@ export const cloudFunctions = {
     customQuestion?: string
   ) => {
     console.log("avoQuery", chipType, cardContext, responseLanguage, customQuestion);
-    const fn = httpsCallable<AvoQueryRequest, AvoQueryResponse>(
+    const fn = domainCallable<AvoQueryRequest, AvoQueryResponse>(
       functions,
       "avoQuery"
     );
@@ -1460,7 +1529,7 @@ export const cloudFunctions = {
 
   // Get AVO query usage limit
   getAvoQueryLimit: async () => {
-    const fn = httpsCallable<Record<string, never>, GetAvoQueryLimitResponse>(
+    const fn = domainCallable<Record<string, never>, GetAvoQueryLimitResponse>(
       functions,
       "getAvoQueryLimit"
     );
@@ -1475,7 +1544,7 @@ export const cloudFunctions = {
 
   // Get public user profile
   getPublicUserProfile: async (targetUserId: string) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       GetPublicUserProfileRequest,
       GetPublicUserProfileResponse
     >(functions, "getPublicUserProfile");
@@ -1492,7 +1561,7 @@ export const cloudFunctions = {
 
   // Toggle follow/unfollow
   toggleFollow: async (targetUserId: string) => {
-    const fn = httpsCallable<ToggleFollowRequest, ToggleFollowResponse>(
+    const fn = domainCallable<ToggleFollowRequest, ToggleFollowResponse>(
       functions,
       "toggleFollow"
     );
@@ -1507,7 +1576,7 @@ export const cloudFunctions = {
 
   // Check if current user is admin
   isCurrentUserAdmin: async () => {
-    const fn = httpsCallable<Record<string, never>, IsCurrentUserAdminResponse>(
+    const fn = domainCallable<Record<string, never>, IsCurrentUserAdminResponse>(
       functions,
       "isCurrentUserAdmin"
     );
@@ -1524,7 +1593,7 @@ export const cloudFunctions = {
 
   // Search users by username
   searchUsers: async (query: string) => {
-    const fn = httpsCallable<SearchUsersRequest, SearchUsersResponse>(
+    const fn = domainCallable<SearchUsersRequest, SearchUsersResponse>(
       functions,
       "searchUsers"
     );
@@ -1539,7 +1608,7 @@ export const cloudFunctions = {
 
   // Add editor to deck
   addDeckEditor: async (deckId: string, userId: string) => {
-    const fn = httpsCallable<AddDeckEditorRequest, AddDeckEditorResponse>(
+    const fn = domainCallable<AddDeckEditorRequest, AddDeckEditorResponse>(
       functions,
       "addDeckEditor"
     );
@@ -1554,7 +1623,7 @@ export const cloudFunctions = {
 
   // Remove editor from deck
   removeDeckEditor: async (deckId: string, userId: string) => {
-    const fn = httpsCallable<RemoveDeckEditorRequest, RemoveDeckEditorResponse>(
+    const fn = domainCallable<RemoveDeckEditorRequest, RemoveDeckEditorResponse>(
       functions,
       "removeDeckEditor"
     );
@@ -1569,7 +1638,7 @@ export const cloudFunctions = {
 
   // Get deck editors
   getDeckEditors: async (deckId: string) => {
-    const fn = httpsCallable<GetDeckEditorsRequest, GetDeckEditorsResponse>(
+    const fn = domainCallable<GetDeckEditorsRequest, GetDeckEditorsResponse>(
       functions,
       "getDeckEditors"
     );
@@ -1587,7 +1656,7 @@ export const cloudFunctions = {
   // ============================================================================
 
   startAIOSession: async (deckId: string) => {
-    const fn = httpsCallable<StartAIOSessionRequest, StartAIOSessionResponse>(
+    const fn = domainCallable<StartAIOSessionRequest, StartAIOSessionResponse>(
       functions,
       "startAIOSession"
     );
@@ -1601,7 +1670,7 @@ export const cloudFunctions = {
   },
 
   getCardsByIds: async (deckId: string, cardIds: string[]) => {
-    const fn = httpsCallable<GetCardsByIdsRequest, GetCardsByIdsResponse>(
+    const fn = domainCallable<GetCardsByIdsRequest, GetCardsByIdsResponse>(
       functions,
       "getCardsByIds"
     );
@@ -1620,7 +1689,7 @@ export const cloudFunctions = {
 
   // Get user by username (for deep link resolution — no auth required)
   getUserByUsername: async (username: string) => {
-    const fn = httpsCallable<
+    const fn = domainCallable<
       GetUserByUsernameRequest,
       GetUserByUsernameResponse
     >(functions, "getUserByUsername");

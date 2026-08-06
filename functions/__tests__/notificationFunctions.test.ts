@@ -22,6 +22,7 @@ import {
   createMockCallableRequest,
   generateTestId,
   clearTestNotifications,
+  wrapAction,
 } from "./helpers/testHelpers";
 import { mockUserId } from "./helpers/mockData";
 import { HttpsError } from "firebase-functions/v2/https";
@@ -66,7 +67,7 @@ describe("Notification Functions", () => {
         } as any);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -87,7 +88,7 @@ describe("Notification Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -102,7 +103,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -121,7 +122,7 @@ describe("Notification Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -143,7 +144,7 @@ describe("Notification Functions", () => {
         } as any);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -165,7 +166,7 @@ describe("Notification Functions", () => {
 
     describe("validation errors", () => {
       it("should throw error when userId is missing", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         await expect(
           wrapped(createMockCallableRequest({ data: {} }))
@@ -173,7 +174,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when limit is less than 1", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         await expect(
           wrapped(
@@ -185,7 +186,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when limit is greater than 200", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         await expect(
           wrapped(
@@ -197,7 +198,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when limit is not an integer", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         await expect(
           wrapped(
@@ -209,7 +210,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when userId is not a string", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         await expect(
           wrapped(
@@ -229,7 +230,7 @@ describe("Notification Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -247,7 +248,7 @@ describe("Notification Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -263,7 +264,7 @@ describe("Notification Functions", () => {
         await clearTestNotifications("non-existent-user");
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -290,7 +291,7 @@ describe("Notification Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -316,7 +317,7 @@ describe("Notification Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.getNotifications);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "getNotifications");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -343,9 +344,7 @@ describe("Notification Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(
-          notificationFunctions.markNotificationRead
-        );
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "markNotificationRead");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -369,9 +368,7 @@ describe("Notification Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(
-          notificationFunctions.markNotificationRead
-        );
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "markNotificationRead");
 
         await wrapped(
           createMockCallableRequest({
@@ -395,9 +392,7 @@ describe("Notification Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(
-          notificationFunctions.markNotificationRead
-        );
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "markNotificationRead");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -415,9 +410,7 @@ describe("Notification Functions", () => {
         } as any);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(
-          notificationFunctions.markNotificationRead
-        );
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "markNotificationRead");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -435,9 +428,7 @@ describe("Notification Functions", () => {
 
     describe("validation errors", () => {
       it("should throw error when userId is missing", async () => {
-        const wrapped = testEnv.wrap(
-          notificationFunctions.markNotificationRead
-        );
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "markNotificationRead");
 
         await expect(
           wrapped(
@@ -449,9 +440,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when notificationId is missing", async () => {
-        const wrapped = testEnv.wrap(
-          notificationFunctions.markNotificationRead
-        );
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "markNotificationRead");
 
         await expect(
           wrapped(
@@ -463,9 +452,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when userId is not a string", async () => {
-        const wrapped = testEnv.wrap(
-          notificationFunctions.markNotificationRead
-        );
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "markNotificationRead");
 
         await expect(
           wrapped(
@@ -477,9 +464,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when notificationId is not a string", async () => {
-        const wrapped = testEnv.wrap(
-          notificationFunctions.markNotificationRead
-        );
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "markNotificationRead");
 
         await expect(
           wrapped(
@@ -496,9 +481,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(
-          notificationFunctions.markNotificationRead
-        );
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "markNotificationRead");
 
         await expect(
           wrapped(
@@ -529,9 +512,7 @@ describe("Notification Functions", () => {
         });
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(
-          notificationFunctions.markNotificationRead
-        );
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "markNotificationRead");
 
         await expect(
           wrapped(
@@ -572,9 +553,7 @@ describe("Notification Functions", () => {
         }
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(
-          notificationFunctions.markNotificationRead
-        );
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "markNotificationRead");
 
         for (let i = 0; i < types.length; i++) {
           const result = await wrapped(
@@ -594,7 +573,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         const notification = {
           title: "Test Notification",
@@ -627,7 +606,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         const notification = {
           title: "Test Notification",
@@ -654,7 +633,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         const notification = {
           title: "Test Notification",
@@ -678,7 +657,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         const notification = {
           title: "Test Notification",
@@ -705,7 +684,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         const notification = {
           title: "Test Notification",
@@ -728,7 +707,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
         const types = ["info", "success", "warning", "error"] as const;
 
         for (const type of types) {
@@ -756,7 +735,7 @@ describe("Notification Functions", () => {
 
     describe("validation errors", () => {
       it("should throw error when userId is missing", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         await expect(
           wrapped(
@@ -774,7 +753,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when notification object is missing", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         await expect(
           wrapped(
@@ -786,7 +765,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when title is missing", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         await expect(
           wrapped(
@@ -804,7 +783,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when body is missing", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         await expect(
           wrapped(
@@ -822,7 +801,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when type is invalid", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         await expect(
           wrapped(
@@ -841,7 +820,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when userId is not a string", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         await expect(
           wrapped(
@@ -862,7 +841,7 @@ describe("Notification Functions", () => {
 
     describe("edge cases", () => {
       it("should create notification even when user does not exist", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         const notification = {
           title: "Test Notification",
@@ -888,7 +867,7 @@ describe("Notification Functions", () => {
       });
 
       it("should reject empty string in title", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         await expect(
           wrapped(
@@ -907,7 +886,7 @@ describe("Notification Functions", () => {
       });
 
       it("should reject empty string in body", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         await expect(
           wrapped(
@@ -929,7 +908,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         const longString = "a".repeat(1000);
         const notification = {
@@ -957,7 +936,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.createNotification);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "createNotification");
 
         const notification = {
           title: "Test Notification",
@@ -1366,7 +1345,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifyStreakBroken);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifyStreakBroken");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -1395,7 +1374,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifyStreakBroken);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifyStreakBroken");
 
         await wrapped(
           createMockCallableRequest({
@@ -1422,7 +1401,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifyStreakBroken);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifyStreakBroken");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -1436,7 +1415,7 @@ describe("Notification Functions", () => {
 
     describe("validation errors", () => {
       it("should throw error when userId is missing", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.notifyStreakBroken);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifyStreakBroken");
 
         await expect(
           wrapped(createMockCallableRequest({ data: {} }))
@@ -1444,7 +1423,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when userId is not a string", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.notifyStreakBroken);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifyStreakBroken");
 
         await expect(
           wrapped(
@@ -1458,7 +1437,7 @@ describe("Notification Functions", () => {
 
     describe("edge cases", () => {
       it("should create notification even when user does not exist", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.notifyStreakBroken);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifyStreakBroken");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -1482,7 +1461,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifyStreakBroken);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifyStreakBroken");
 
         // Call multiple times
         await wrapped(
@@ -1517,7 +1496,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -1549,7 +1528,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await wrapped(
           createMockCallableRequest({
@@ -1576,7 +1555,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await wrapped(
           createMockCallableRequest({
@@ -1603,7 +1582,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await wrapped(
           createMockCallableRequest({
@@ -1630,7 +1609,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await wrapped(
           createMockCallableRequest({
@@ -1660,7 +1639,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await wrapped(
           createMockCallableRequest({
@@ -1689,7 +1668,7 @@ describe("Notification Functions", () => {
 
     describe("validation errors", () => {
       it("should throw error when userId is missing", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await expect(
           wrapped(
@@ -1701,7 +1680,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when seasonId is missing", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await expect(
           wrapped(
@@ -1713,7 +1692,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when userId is not a string", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await expect(
           wrapped(
@@ -1725,7 +1704,7 @@ describe("Notification Functions", () => {
       });
 
       it("should throw error when seasonId is not a string", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await expect(
           wrapped(
@@ -1742,7 +1721,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         const result = await wrapped(
           createMockCallableRequest({
@@ -1770,7 +1749,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await wrapped(
           createMockCallableRequest({
@@ -1797,7 +1776,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await wrapped(
           createMockCallableRequest({
@@ -1826,7 +1805,7 @@ describe("Notification Functions", () => {
         await createTestUser(mockUserId);
         await waitForFirestore();
 
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         await wrapped(
           createMockCallableRequest({
@@ -1852,7 +1831,7 @@ describe("Notification Functions", () => {
       });
 
       it("should create notification even when user does not exist", async () => {
-        const wrapped = testEnv.wrap(notificationFunctions.notifySeasonEnd);
+        const wrapped = wrapAction(notificationFunctions.notificationApi, "notifySeasonEnd");
 
         const result = await wrapped(
           createMockCallableRequest({

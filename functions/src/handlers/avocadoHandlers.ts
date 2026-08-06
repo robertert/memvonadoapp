@@ -1,4 +1,4 @@
-import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import { z } from "zod";
 import {
@@ -11,6 +11,7 @@ import {
 import { serializeTimestamps } from "../utils/serialization";
 import { FirestoreAvocadoRepository } from "../repositories/firestore/FirestoreAvocadoRepository";
 import { AvocadoService } from "../services/AvocadoService";
+import { createDispatcher } from "../utils/dispatch";
 
 const avocadoRepo = new FirestoreAvocadoRepository();
 const avocadoService = new AvocadoService(avocadoRepo);
@@ -22,7 +23,7 @@ const handleZodError = (error: unknown, context: string) => {
   }
 };
 
-export const getAvocadoStatus = onCall(async (request) => {
+export const getAvocadoStatus = async (request: CallableRequest) => {
   const parsed = GetAvocadoStatusRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -60,9 +61,9 @@ export const getAvocadoStatus = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to get avocado status");
   }
-});
+};
 
-export const harvestAvocado = onCall(async (request) => {
+export const harvestAvocado = async (request: CallableRequest) => {
   const parsed = HarvestAvocadoRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -97,9 +98,9 @@ export const harvestAvocado = onCall(async (request) => {
     }
     throw new HttpsError("internal", "Failed to harvest avocado");
   }
-});
+};
 
-export const getAvocadoConfig = onCall(async (request) => {
+export const getAvocadoConfig = async (request: CallableRequest) => {
   const parsed = GetAvocadoConfigRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
@@ -114,4 +115,6 @@ export const getAvocadoConfig = onCall(async (request) => {
     if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Failed to get avocado config");
   }
-});
+};
+
+export const avocadoApi = onCall(createDispatcher({ getAvocadoStatus, harvestAvocado, getAvocadoConfig }));

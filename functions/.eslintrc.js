@@ -40,6 +40,7 @@ module.exports = {
     semi: "off",
     "quote-props": "off", // Wyłączamy sprawdzanie spójności cudzysłowów w nazwach właściwości
     "import/no-commonjs": "off", // Wyłączamy ostrzeżenie o CommonJS dla pliku konfiguracyjnego
+    "valid-jsdoc": "off", // Reguła przestarzała; nie wymagamy @param/@return w JSDoc
   },
   overrides: [
     {
