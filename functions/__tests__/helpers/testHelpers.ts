@@ -231,8 +231,19 @@ export async function clearUserDeckCards(
 /**
  * Generate unique test ID
  */
-export function generateTestId(prefix: string = "test"): string {
+export function generateTestId(prefix = "test"): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+}
+
+/**
+ * Generate a unique username that survives sanitizeUsername() unchanged.
+ *
+ * Usernames are globally unique and validated against /^[a-zA-Z0-9_]+$/, so
+ * generateTestId() (which contains hyphens) cannot be used for them.
+ */
+export function generateTestUsername(prefix = "testuser"): string {
+  const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  return `${prefix}${suffix}`.toLowerCase().slice(0, 32);
 }
 
 /**
@@ -524,7 +535,7 @@ export async function addUserToGroup(
   leagueNumber: number,
   groupId: string,
   userId: string,
-  points: number = 0
+  points = 0
 ): Promise<void> {
   await db
     .collection("leagueGroups")
@@ -572,9 +583,49 @@ export async function createTestStudySession(
 
 /**
  * Wait for Firestore writes to propagate
+ *
+ * @deprecated Prefer waitFor(): a fixed sleep is either too short (flaky) or
+ * too long (slow), and admin-SDK writes are already committed once awaited.
+ * This is only meaningful when waiting on an async trigger.
  */
-export async function waitForFirestore(ms: number = 50): Promise<void> {
+export async function waitForFirestore(ms = 50): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Poll until `predicate` returns a truthy value, then return it.
+ *
+ * Use this instead of sleeping when waiting on something that settles
+ * asynchronously (a Firestore trigger, an eventually-visible query result).
+ * Fails with a clear message on timeout rather than producing a confusing
+ * assertion failure further down the test.
+ */
+export async function waitFor<T>(
+  predicate: () => T | Promise<T>,
+  options: { timeoutMs?: number; intervalMs?: number; message?: string } = {}
+): Promise<T> {
+  const { timeoutMs = 3000, intervalMs = 25, message } = options;
+  const deadline = Date.now() + timeoutMs;
+  let lastError: unknown;
+
+  for (;;) {
+    try {
+      const result = await predicate();
+      if (result) return result;
+      lastError = undefined;
+    } catch (error) {
+      lastError = error;
+    }
+
+    if (Date.now() >= deadline) {
+      const suffix = lastError ? ` Last error: ${String(lastError)}` : "";
+      throw new Error(
+        `${message ?? "waitFor timed out"} after ${timeoutMs}ms.${suffix}`
+      );
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
 }
 
 /**

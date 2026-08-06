@@ -171,4 +171,4 @@ export const onLeagueAdvance = onDocumentWritten("users/{userId}", async (event)
   }
 });
 
-export const notificationApi = onCall(createDispatcher({ getNotifications, markNotificationRead, createNotification, notifyStreakBroken, notifySeasonEnd }));
+export const notificationApi = onCall(createDispatcher("notificationApi", { getNotifications, markNotificationRead, createNotification, notifyStreakBroken, notifySeasonEnd }));

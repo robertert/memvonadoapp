@@ -12,6 +12,10 @@ import {
 } from "firebase/auth";
 import { app } from "../firebase";
 import { auth } from "../firebase";
+import {
+  ACTION_TO_DISPATCHER,
+  type AnyAction,
+} from "@/types/schemas/api/dispatchers";
 
 const functions = getFunctions(app, "europe-west1");
 
@@ -298,44 +302,9 @@ import {
 // as if calling an individual callable; `domainCallable` transparently routes
 // it to the right dispatcher with `{ action, ...data }`. Method signatures and
 // response validation are unchanged, so call sites need no changes.
-const DOMAIN_ACTIONS: Record<string, string[]> = {
-  authApi: ["ensureUserDocument", "checkUsernameAvailability", "completeOnboarding"],
-  avoQueryApi: ["avoQuery", "getAvoQueryLimit"],
-  avocadoApi: ["getAvocadoStatus", "harvestAvocado", "getAvocadoConfig"],
-  deckApi: [
-    "createDeckWithCards", "getDeckDetails", "getDeckCards", "getPopularDecks",
-    "getUserDeckDetails", "getUserDeckCards", "getUserDueDeckCards", "getDeckDailyStats",
-    "getUserNewDeckCards", "startLearningSession", "getDailyUserStats", "resetDeck",
-    "flipDeckCards", "updateDeckSettings", "updateUserDeckSettings", "startLearningDeck",
-    "deleteDeck", "checkCardChanges", "syncDeckCards", "updateCardContent", "updateDeck",
-    "importAnkiDeck", "recordDeckView", "toggleDeckLike", "checkIfLiked", "addCardToDeck",
-    "searchUsers", "addDeckEditor", "removeDeckEditor", "getDeckEditors",
-    "checkDuplicateCardFront", "getSourceDeckCard", "startAIOSession", "getCardsByIds",
-  ],
-  fileApi: ["processFile", "scanDocument", "extractTextFromImage"],
-  leagueApi: ["getLeagueInfo", "getAllLeaguesInfo", "getUserGroup", "updateUserLeague"],
-  notificationApi: [
-    "getNotifications", "markNotificationRead", "createNotification",
-    "notifyStreakBroken", "notifySeasonEnd",
-  ],
-  rankingApi: ["getLeaderboard", "getUserRanking", "getFollowingRankings", "assignUserToGroup"],
-  searchApi: ["searchDecks", "getSearchLogs"],
-  translationApi: ["translateText", "getTranslationLimit", "getTranslationSuggestions"],
-  userApi: [
-    "updateUserStreakOnLogin", "updateUserStreakIfQualified", "getUserDecks", "undoCard",
-    "updateCardProgressAllInOne", "updateCardProgress", "getUserProgress", "getUserSettings",
-    "serverNow", "getCurrentSeason", "submitPoints", "weeklyRollOver", "updateUserSettings",
-    "getUserProfile", "getUserActivityHeatmap", "getUserAwards", "getPublicUserProfile",
-    "toggleFollow", "isCurrentUserAdmin", "getUserByUsername",
-  ],
-};
-
-const ACTION_TO_DISPATCHER: Record<string, string> = Object.entries(
-  DOMAIN_ACTIONS
-).reduce((acc, [dispatcher, actions]) => {
-  for (const action of actions) acc[action] = dispatcher;
-  return acc;
-}, {} as Record<string, string>);
+// The action -> dispatcher map is shared with the backend (see
+// types/schemas/api/dispatchers.ts). Keeping a second copy here would let the
+// two drift into a runtime "Unknown action" that only shows up in production.
 
 /**
  * Drop-in replacement for `httpsCallable(functions, name)`. If `name` belongs to
@@ -348,7 +317,7 @@ function domainCallable<Req, Res>(
   _functions: unknown,
   name: string
 ): HttpsCallable<Req, Res> {
-  const dispatcher = ACTION_TO_DISPATCHER[name];
+  const dispatcher = ACTION_TO_DISPATCHER[name as AnyAction];
   if (!dispatcher) {
     return httpsCallable<Req, Res>(functions, name);
   }

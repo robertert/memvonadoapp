@@ -114,4 +114,4 @@ export const updateUserLeague = async (request: CallableRequest) => {
     }
   };
 
-export const leagueApi = onCall(createDispatcher({ getLeagueInfo, getAllLeaguesInfo, getUserGroup, updateUserLeague }));
+export const leagueApi = onCall(createDispatcher("leagueApi", { getLeagueInfo, getAllLeaguesInfo, getUserGroup, updateUserLeague }));

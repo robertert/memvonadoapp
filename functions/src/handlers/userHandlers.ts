@@ -786,7 +786,7 @@ export const getUserByUsername = async (request: CallableRequest) => {
 };
 
 export const userApi = onCall(
-  createDispatcher({
+  createDispatcher("userApi", {
     updateUserStreakOnLogin,
     updateUserStreakIfQualified,
     getUserDecks,

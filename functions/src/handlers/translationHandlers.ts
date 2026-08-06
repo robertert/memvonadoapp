@@ -81,4 +81,4 @@ export const getTranslationSuggestions = async (request: CallableRequest) => {
     }
   };
 
-export const translationApi = onCall(createDispatcher({ translateText, getTranslationLimit, getTranslationSuggestions }));
+export const translationApi = onCall(createDispatcher("translationApi", { translateText, getTranslationLimit, getTranslationSuggestions }));

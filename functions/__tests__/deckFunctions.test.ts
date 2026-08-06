@@ -1064,7 +1064,6 @@ describe("Deck Functions", () => {
         } as any)
       ).rejects.toThrow(HttpsError);
     });
-
   });
 
   describe("getUserNewDeckCards", () => {
@@ -1207,7 +1206,6 @@ describe("Deck Functions", () => {
         } as any)
       ).rejects.toThrow(HttpsError);
     });
-
   });
 
   describe("updateDeckSettings", () => {

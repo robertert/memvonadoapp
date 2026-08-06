@@ -70,4 +70,4 @@ export const getSearchLogs = async (request: CallableRequest) => {
   }
 };
 
-export const searchApi = onCall(createDispatcher({ searchDecks, getSearchLogs }));
+export const searchApi = onCall(createDispatcher("searchApi", { searchDecks, getSearchLogs }));

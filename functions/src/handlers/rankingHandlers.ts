@@ -127,4 +127,4 @@ export const assignUserToGroup = async (request: CallableRequest) => {
     }
   };
 
-export const rankingApi = onCall(createDispatcher({ getLeaderboard, getUserRanking, getFollowingRankings, assignUserToGroup }));
+export const rankingApi = onCall(createDispatcher("rankingApi", { getLeaderboard, getUserRanking, getFollowingRankings, assignUserToGroup }));

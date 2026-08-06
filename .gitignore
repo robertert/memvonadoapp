@@ -49,6 +49,10 @@ unpack_anki/
 # typescript
 *.tsbuildinfo
 
+# test coverage
+coverage/
+*.lcov
+
 .firebase
 
 

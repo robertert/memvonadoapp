@@ -11,4 +11,5 @@ export * from "./algorithm";
 export * from "./change";
 export * from "./auth";
 export * from "./api_refs";
+export * from "./api/dispatchers";
 export * from "./avocado";

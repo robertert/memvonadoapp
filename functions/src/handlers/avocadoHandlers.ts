@@ -117,4 +117,4 @@ export const getAvocadoConfig = async (request: CallableRequest) => {
   }
 };
 
-export const avocadoApi = onCall(createDispatcher({ getAvocadoStatus, harvestAvocado, getAvocadoConfig }));
+export const avocadoApi = onCall(createDispatcher("avocadoApi", { getAvocadoStatus, harvestAvocado, getAvocadoConfig }));

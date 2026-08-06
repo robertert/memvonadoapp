@@ -20,6 +20,9 @@ module.exports = {
   },
   // Don't run backend integration tests from the root runner
   testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/functions/"],
+  // functions/ vendors a copy of memvocado-types; without this Haste reports a
+  // module naming collision with types/package.json on every run.
+  modulePathIgnorePatterns: ["<rootDir>/functions/"],
   moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json"],
   // transformIgnorePatterns: allow ts-fsrs to be transformed (it ships ESM)
   transformIgnorePatterns: ["node_modules/(?!(ts-fsrs)/)"],

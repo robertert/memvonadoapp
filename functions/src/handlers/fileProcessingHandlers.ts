@@ -98,4 +98,4 @@ export const extractTextFromImage = async (request: CallableRequest) => {
     }
   };
 
-export const fileApi = onCall({ memory: "1GiB", timeoutSeconds: 120 }, createDispatcher({ processFile, scanDocument, extractTextFromImage }));
+export const fileApi = onCall({ memory: "1GiB", timeoutSeconds: 120 }, createDispatcher("fileApi", { processFile, scanDocument, extractTextFromImage }));

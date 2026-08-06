@@ -173,14 +173,17 @@ export async function createFirestoreCard(
   const firstLearnData: Record<string, unknown> = {
     isNew: card.firstLearn.isNew,
   };
-  if (card.firstLearn.isFirst !== undefined)
-    firstLearnData.isFirst = card.firstLearn.isFirst;
-  if (card.firstLearn.due !== undefined)
-    firstLearnData.due = admin.firestore.Timestamp.fromDate(
+  if (card.firstLearn.isFirst !== undefined) {
+firstLearnData.isFirst = card.firstLearn.isFirst;
+}
+  if (card.firstLearn.due !== undefined) {
+firstLearnData.due = admin.firestore.Timestamp.fromDate(
       new Date(card.firstLearn.due)
     );
-  if (card.firstLearn.consecutiveGood !== undefined)
-    firstLearnData.consecutiveGood = card.firstLearn.consecutiveGood;
+}
+  if (card.firstLearn.consecutiveGood !== undefined) {
+firstLearnData.consecutiveGood = card.firstLearn.consecutiveGood;
+}
 
   const firstLearnReverseData: Record<string, unknown> | undefined =
     card.firstLearnReverse

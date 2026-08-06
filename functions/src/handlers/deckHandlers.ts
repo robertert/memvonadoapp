@@ -1486,7 +1486,7 @@ export const getCardsByIds = async (request: CallableRequest) => {
 };
 
 export const deckApi = onCall(
-  createDispatcher({
+  createDispatcher("deckApi", {
     createDeckWithCards,
     getDeckDetails,
     getDeckCards,

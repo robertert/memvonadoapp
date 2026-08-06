@@ -112,7 +112,7 @@ export const completeOnboarding = async (request: CallableRequest) => {
 };
 
 export const authApi = onCall(
-  createDispatcher({
+  createDispatcher("authApi", {
     ensureUserDocument,
     checkUsernameAvailability,
     completeOnboarding,

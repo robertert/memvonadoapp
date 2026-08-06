@@ -21,7 +21,6 @@ module.exports = {
     "/lib/**/*", // Ignore built files.
     "/generated/**/*", // Ignore generated files.
     "/memvocado-types/**/*", // Ignore synced types package.
-    "__tests__/**",
     "jest.config.js",
     "/migration_scripts/*"
   ],
@@ -47,6 +46,30 @@ module.exports = {
       files: ["*.ts"],
       parserOptions: {
         project: ["tsconfig.json"],
+      },
+    },
+    {
+      // Tests live outside tsconfig.json's include, and intentionally use
+      // loose casts to build partial fixtures. Keep the checks that catch real
+      // mistakes (unused vars, undefined globals), drop the docs/style ones.
+      files: ["__tests__/**/*.ts"],
+      env: { jest: true, node: true },
+      parserOptions: {
+        project: ["tsconfig.test.json"],
+      },
+      rules: {
+        "require-jsdoc": "off",
+        "@typescript-eslint/no-explicit-any": "off",
+        "@typescript-eslint/no-non-null-assertion": "off",
+        camelcase: "off",
+        // The in-memory fakes implement real repository interfaces, so empty
+        // method bodies and unused `_`-prefixed params are the point.
+        "@typescript-eslint/no-empty-function": "off",
+        "@typescript-eslint/ban-types": "off",
+        "@typescript-eslint/no-unused-vars": [
+          "warn",
+          { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+        ],
       },
     },
     {

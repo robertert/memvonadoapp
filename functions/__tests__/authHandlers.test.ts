@@ -35,7 +35,12 @@
 
 import * as admin from "firebase-admin";
 import { testEnv, cleanup } from "./setup";
-import { waitForFirestore, wrapAction } from "./helpers/testHelpers";
+import {
+  waitForFirestore,
+  wrapAction,
+  generateTestId,
+  generateTestUsername,
+} from "./helpers/testHelpers";
 import { HttpsError } from "firebase-functions/v2/https";
 
 const db = admin.firestore();
@@ -54,7 +59,7 @@ describe("authHandlers - Callable Functions", () => {
   });
 
   describe("ensureUserDocument", () => {
-    const testUid = "test-user-123";
+    const testUid = generateTestId("user");
     const testEmail = "test@example.com";
     const testDisplayName = "Test User";
 
@@ -338,8 +343,8 @@ describe("authHandlers - Callable Functions", () => {
   });
 
   describe("checkUsernameAvailability", () => {
-    const testUsername = "testusername";
-    const otherUid = "other-user-999";
+    const testUsername = generateTestUsername();
+    const otherUid = generateTestId("user");
 
     afterEach(async () => {
       // Wyczyść dane testowe
@@ -510,9 +515,9 @@ describe("authHandlers - Callable Functions", () => {
   });
 
   describe("completeOnboarding", () => {
-    const testUid = "test-user-456";
+    const testUid = generateTestId("user");
     const testEmail = "onboarding@example.com";
-    const testUsername = "testuser";
+    const testUsername = generateTestUsername();
     const testInterests = ["programming", "music", "sports"];
 
     afterEach(async () => {

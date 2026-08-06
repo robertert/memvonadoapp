@@ -4,14 +4,32 @@ import * as logger from "firebase-functions/logger";
 import { DAILY_TRANSLATION_LIMIT } from "memvocado-types/schemas/api/translation";
 import type { UsageRepository } from "../repositories/interfaces/UsageRepository";
 
-const translationClient = new TranslationServiceClient();
 const PROJECT_ID = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "memvocado";
 const LOCATION = "global";
 
-const vertexAI = new VertexAI({
-  project: process.env.GCLOUD_PROJECT,
-  location: "us-central1",
-});
+let translationClient: TranslationServiceClient | undefined;
+let vertexAI: VertexAI | undefined;
+
+/**
+ * @return {TranslationServiceClient} Lazily constructed Translation API client
+ */
+function getTranslationClient(): TranslationServiceClient {
+  if (!translationClient) translationClient = new TranslationServiceClient();
+  return translationClient;
+}
+
+/**
+ * @return {VertexAI} Lazily constructed Vertex AI client
+ */
+function getVertexAI(): VertexAI {
+  if (!vertexAI) {
+    vertexAI = new VertexAI({
+      project: process.env.GCLOUD_PROJECT,
+      location: "us-central1",
+    });
+  }
+  return vertexAI;
+}
 
 /**
  * @return {string} Today's date as YYYY-MM-DD
@@ -92,7 +110,7 @@ export class TranslationService {
 
     try {
       const parent = `projects/${PROJECT_ID}/locations/${LOCATION}`;
-      const [response] = await translationClient.translateText({
+      const [response] = await getTranslationClient().translateText({
         parent,
         contents: [text],
         mimeType: "text/plain",
@@ -125,7 +143,7 @@ export class TranslationService {
     fromLanguage: string;
     toLanguage: string;
   }): Promise<string[]> {
-    const model = vertexAI.getGenerativeModel({
+    const model = getVertexAI().getGenerativeModel({
       model: "gemini-2.5-flash",
       generationConfig: {
         responseMimeType: "application/json",

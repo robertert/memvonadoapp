@@ -63,4 +63,4 @@ export const getAvoQueryLimit = async (request: CallableRequest) => {
   }
 };
 
-export const avoQueryApi = onCall({ memory: "256MiB", timeoutSeconds: 30 }, createDispatcher({ avoQuery, getAvoQueryLimit }));
+export const avoQueryApi = onCall({ memory: "256MiB", timeoutSeconds: 30 }, createDispatcher("avoQueryApi", { avoQuery, getAvoQueryLimit }));

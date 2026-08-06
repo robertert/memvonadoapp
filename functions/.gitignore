@@ -12,3 +12,11 @@ node_modules/
 lib/**/*
 
 migration_scripts/
+
+# test coverage
+coverage/
+*.lcov
+
+# firebase emulator output (test:integration runs emulators:exec from here)
+*.log
+.firebase/

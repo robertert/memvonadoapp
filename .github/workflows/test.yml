@@ -1,0 +1,95 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # functions/package.json pins engines.node to 20; keep CI on the same runtime
+  # so a build that passes here also deploys.
+  NODE_VERSION: "20"
+
+jobs:
+  # Fast gate: no emulator, no cloud credentials. This is the job that should
+  # block a merge - it must stay under a minute.
+  fast:
+    name: Typecheck, lint and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install functions dependencies
+        working-directory: functions
+        run: npm ci
+
+      - name: Sync shared types into functions
+        working-directory: functions
+        run: npm run sync:types
+
+      - name: Typecheck (app)
+        run: npm run type-check
+
+      - name: Lint (functions)
+        working-directory: functions
+        run: npm run lint
+
+      - name: Build (functions)
+        working-directory: functions
+        run: npm run build
+
+      - name: Unit tests (functions) with coverage thresholds
+        working-directory: functions
+        run: npm run test:coverage
+
+      - name: Unit tests (app)
+        run: npm test
+
+  # Slower gate: boots the Firestore emulator. Split out so a broken emulator
+  # or a flaky integration test does not hide a plain type error.
+  integration:
+    name: Integration tests (Firestore emulator)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Set up Java (required by the Firestore emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install functions dependencies
+        working-directory: functions
+        run: npm ci
+
+      - name: Sync shared types into functions
+        working-directory: functions
+        run: npm run sync:types
+
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+
+      - name: Integration tests
+        working-directory: functions
+        run: npm run test:integration

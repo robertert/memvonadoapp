@@ -1,0 +1,123 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ACTION_TO_DISPATCHER = exports.WARM_ACTION = exports.DOMAIN_ACTIONS = void 0;
+/**
+ * Kanoniczna mapa dispatcherów callable.
+ *
+ * Backend konsoliduje operacje callable w jedną funkcję na domenę (`deckApi`,
+ * `userApi`, ...), która routuje po polu `action`. Zarówno backend, jak i klient
+ * muszą zgadzać się co do tego, która akcja należy do którego dispatchera -
+ * rozjazd oznacza runtime'owy błąd "Unknown action" dopiero na produkcji.
+ *
+ * Ten plik jest jedynym źródłem prawdy:
+ * - klient (`services/cloudFunctions.ts`) routuje po nim wywołania,
+ * - backend (`functions/src/utils/dispatch.ts`) wymusza typami, że
+ *   `createDispatcher` rejestruje dokładnie te akcje i żadnych innych.
+ *
+ * Dodanie akcji: dopisz ją tutaj, a kompilator wskaże obie strony do uzupełnienia.
+ */
+exports.DOMAIN_ACTIONS = {
+    authApi: [
+        "ensureUserDocument",
+        "checkUsernameAvailability",
+        "completeOnboarding",
+    ],
+    avoQueryApi: ["avoQuery", "getAvoQueryLimit"],
+    avocadoApi: ["getAvocadoStatus", "harvestAvocado", "getAvocadoConfig"],
+    deckApi: [
+        "createDeckWithCards",
+        "getDeckDetails",
+        "getDeckCards",
+        "getPopularDecks",
+        "getUserDeckDetails",
+        "getUserDeckCards",
+        "getUserDueDeckCards",
+        "getDeckDailyStats",
+        "getUserNewDeckCards",
+        "startLearningSession",
+        "getDailyUserStats",
+        "resetDeck",
+        "flipDeckCards",
+        "updateDeckSettings",
+        "updateUserDeckSettings",
+        "startLearningDeck",
+        "deleteDeck",
+        "checkCardChanges",
+        "syncDeckCards",
+        "updateCardContent",
+        "updateDeck",
+        "importAnkiDeck",
+        "recordDeckView",
+        "toggleDeckLike",
+        "checkIfLiked",
+        "addCardToDeck",
+        "searchUsers",
+        "addDeckEditor",
+        "removeDeckEditor",
+        "getDeckEditors",
+        "checkDuplicateCardFront",
+        "getSourceDeckCard",
+        "startAIOSession",
+        "getCardsByIds",
+    ],
+    fileApi: ["processFile", "scanDocument", "extractTextFromImage"],
+    leagueApi: [
+        "getLeagueInfo",
+        "getAllLeaguesInfo",
+        "getUserGroup",
+        "updateUserLeague",
+    ],
+    notificationApi: [
+        "getNotifications",
+        "markNotificationRead",
+        "createNotification",
+        "notifyStreakBroken",
+        "notifySeasonEnd",
+    ],
+    rankingApi: [
+        "getLeaderboard",
+        "getUserRanking",
+        "getFollowingRankings",
+        "assignUserToGroup",
+    ],
+    searchApi: ["searchDecks", "getSearchLogs"],
+    translationApi: [
+        "translateText",
+        "getTranslationLimit",
+        "getTranslationSuggestions",
+    ],
+    userApi: [
+        "updateUserStreakOnLogin",
+        "updateUserStreakIfQualified",
+        "getUserDecks",
+        "undoCard",
+        "updateCardProgressAllInOne",
+        "updateCardProgress",
+        "getUserProgress",
+        "getUserSettings",
+        "serverNow",
+        "getCurrentSeason",
+        "submitPoints",
+        "weeklyRollOver",
+        "updateUserSettings",
+        "getUserProfile",
+        "getUserActivityHeatmap",
+        "getUserAwards",
+        "getPublicUserProfile",
+        "toggleFollow",
+        "isCurrentUserAdmin",
+        "getUserByUsername",
+    ],
+};
+/**
+ * Zarezerwowana akcja rozgrzewająca instancję (patrz keepFunctionsWarm).
+ * Obsługiwana przez samego dispatchera, nie przez handler.
+ */
+exports.WARM_ACTION = "__warm";
+/** Odwrotna mapa: akcja -> dispatcher, który ją obsługuje. */
+exports.ACTION_TO_DISPATCHER = Object.entries(exports.DOMAIN_ACTIONS).reduce((acc, [dispatcher, actions]) => {
+    for (const action of actions) {
+        acc[action] = dispatcher;
+    }
+    return acc;
+}, {});
