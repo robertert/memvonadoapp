@@ -17,4 +17,4 @@ export { notificationApi, onLeagueAdvance } from "./handlers/notificationHandler
 export { rankingApi } from "./handlers/rankingHandlers";
 export { searchApi } from "./handlers/searchHandlers";
 export { translationApi } from "./handlers/translationHandlers";
-export { keepFunctionsWarm } from "./handlers/schedulerHandlers";
+export { keepFunctionsWarm, weeklyRollOver } from "./handlers/schedulerHandlers";

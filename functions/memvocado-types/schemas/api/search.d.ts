@@ -14,10 +14,8 @@ export declare const SearchDecksRequestSchema: z.ZodObject<{
         tags?: string[] | undefined;
         author?: string | undefined;
     }>>;
-    userId: z.ZodOptional<z.ZodString>;
     limit: z.ZodOptional<z.ZodNumber>;
 }, "strict", z.ZodTypeAny, {
-    userId?: string | undefined;
     searchText?: string | undefined;
     filters?: {
         category?: string | undefined;
@@ -26,7 +24,6 @@ export declare const SearchDecksRequestSchema: z.ZodObject<{
     } | undefined;
     limit?: number | undefined;
 }, {
-    userId?: string | undefined;
     searchText?: string | undefined;
     filters?: {
         category?: string | undefined;
@@ -36,13 +33,7 @@ export declare const SearchDecksRequestSchema: z.ZodObject<{
     limit?: number | undefined;
 }>;
 export type SearchDecksRequest = z.infer<typeof SearchDecksRequestSchema>;
-export declare const GetSearchLogsRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
-}, "strict", z.ZodTypeAny, {
-    userId: string;
-}, {
-    userId: string;
-}>;
+export declare const GetSearchLogsRequestSchema: z.ZodObject<{}, "strict", z.ZodTypeAny, {}, {}>;
 export type GetSearchLogsRequest = z.infer<typeof GetSearchLogsRequestSchema>;
 export declare const SearchDecksResponseSchema: z.ZodObject<{
     results: z.ZodArray<z.ZodObject<{

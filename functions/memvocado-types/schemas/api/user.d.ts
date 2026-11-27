@@ -3,16 +3,21 @@ export declare const UpdateUserStreakIfQualifiedRequestSchema: z.ZodObject<{}, "
 export type UpdateUserStreakIfQualifiedRequest = z.infer<typeof UpdateUserStreakIfQualifiedRequestSchema>;
 export declare const UpdateUserStreakOnLoginRequestSchema: z.ZodObject<{}, "strict", z.ZodTypeAny, {}, {}>;
 export type UpdateUserStreakOnLoginRequest = z.infer<typeof UpdateUserStreakOnLoginRequestSchema>;
+/**
+ * `targetUserId` oznacza *innego* użytkownika, nie wołającego - wołający jest
+ * brany z tokena. Podany obcy identyfikator zwraca wyłącznie publiczne talie
+ * tej osoby; wcześniej handler zwracał wszystkie, a ekran publicznego profilu
+ * odfiltrowywał prywatne dopiero po ich pobraniu.
+ */
 export declare const GetUserDecksRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
+    targetUserId: z.ZodOptional<z.ZodString>;
 }, "strict", z.ZodTypeAny, {
-    userId: string;
+    targetUserId?: string | undefined;
 }, {
-    userId: string;
+    targetUserId?: string | undefined;
 }>;
 export type GetUserDecksRequest = z.infer<typeof GetUserDecksRequestSchema>;
 export declare const UpdateCardProgressRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
     deckId: z.ZodString;
     card: z.ZodObject<{
         cardData: z.ZodObject<{
@@ -261,7 +266,6 @@ export declare const UpdateCardProgressRequestSchema: z.ZodObject<{
     direction: z.ZodOptional<z.ZodEnum<["forward", "reverse"]>>;
 }, "strict", z.ZodTypeAny, {
     deckId: string;
-    userId: string;
     card: {
         id: string;
         tags: string[];
@@ -324,7 +328,6 @@ export declare const UpdateCardProgressRequestSchema: z.ZodObject<{
     direction?: "reverse" | "forward" | undefined;
 }, {
     deckId: string;
-    userId: string;
     card: {
         id: string;
         cardData: {
@@ -387,13 +390,7 @@ export declare const UpdateCardProgressRequestSchema: z.ZodObject<{
     direction?: "reverse" | "forward" | undefined;
 }>;
 export type UpdateCardProgressRequest = z.infer<typeof UpdateCardProgressRequestSchema>;
-export declare const GetUserProgressRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
-}, "strict", z.ZodTypeAny, {
-    userId: string;
-}, {
-    userId: string;
-}>;
+export declare const GetUserProgressRequestSchema: z.ZodObject<{}, "strict", z.ZodTypeAny, {}, {}>;
 export type GetUserProgressRequest = z.infer<typeof GetUserProgressRequestSchema>;
 export declare const UndoCardRequestSchema: z.ZodObject<{
     deckId: z.ZodString;
@@ -762,54 +759,25 @@ export declare const UndoCardRequestSchema: z.ZodObject<{
     };
 }>;
 export type UndoCardRequest = z.infer<typeof UndoCardRequestSchema>;
-export declare const GetUserSettingsRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
-}, "strict", z.ZodTypeAny, {
-    userId: string;
-}, {
-    userId: string;
-}>;
+export declare const GetUserSettingsRequestSchema: z.ZodObject<{}, "strict", z.ZodTypeAny, {}, {}>;
 export type GetUserSettingsRequest = z.infer<typeof GetUserSettingsRequestSchema>;
-export declare const GetUserProfileRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
-}, "strict", z.ZodTypeAny, {
-    userId: string;
-}, {
-    userId: string;
-}>;
+export declare const GetUserProfileRequestSchema: z.ZodObject<{}, "strict", z.ZodTypeAny, {}, {}>;
 export type GetUserProfileRequest = z.infer<typeof GetUserProfileRequestSchema>;
+/** `targetUserId` jak w GetUserDecksRequestSchema: cel, nie wołający. */
 export declare const GetUserActivityHeatmapRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
+    targetUserId: z.ZodOptional<z.ZodString>;
     weeks: z.ZodOptional<z.ZodNumber>;
 }, "strict", z.ZodTypeAny, {
-    userId: string;
+    targetUserId?: string | undefined;
     weeks?: number | undefined;
 }, {
-    userId: string;
+    targetUserId?: string | undefined;
     weeks?: number | undefined;
 }>;
 export type GetUserActivityHeatmapRequest = z.infer<typeof GetUserActivityHeatmapRequestSchema>;
-export declare const GetUserAwardsRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
-}, "strict", z.ZodTypeAny, {
-    userId: string;
-}, {
-    userId: string;
-}>;
+export declare const GetUserAwardsRequestSchema: z.ZodObject<{}, "strict", z.ZodTypeAny, {}, {}>;
 export type GetUserAwardsRequest = z.infer<typeof GetUserAwardsRequestSchema>;
-export declare const SubmitPointsRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
-    delta: z.ZodNumber;
-}, "strict", z.ZodTypeAny, {
-    userId: string;
-    delta: number;
-}, {
-    userId: string;
-    delta: number;
-}>;
-export type SubmitPointsRequest = z.infer<typeof SubmitPointsRequestSchema>;
 export declare const UpdateUserSettingsRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
     settings: z.ZodObject<{
         theme: z.ZodDefault<z.ZodEnum<["light", "dark"]>>;
         notificationsEnabled: z.ZodDefault<z.ZodBoolean>;
@@ -845,7 +813,6 @@ export declare const UpdateUserSettingsRequestSchema: z.ZodObject<{
         dailyNew?: number | undefined;
         defaultLearningMode?: "srs" | "all_in_one" | undefined;
     };
-    userId: string;
 }, {
     settings: {
         theme?: "light" | "dark" | undefined;
@@ -856,7 +823,6 @@ export declare const UpdateUserSettingsRequestSchema: z.ZodObject<{
         timeZone?: string | undefined;
         defaultLearningMode?: "srs" | "all_in_one" | undefined;
     };
-    userId: string;
 }>;
 export type UpdateUserSettingsRequest = z.infer<typeof UpdateUserSettingsRequestSchema>;
 export declare const UpdateUserStreakIfQualifiedResponseSchema: z.ZodObject<{
@@ -1375,25 +1341,6 @@ export declare const GetCurrentSeasonResponseSchema: z.ZodObject<{
     endAt?: unknown;
 }>;
 export type GetCurrentSeasonResponse = z.infer<typeof GetCurrentSeasonResponseSchema>;
-export declare const SubmitPointsResponseSchema: z.ZodObject<{
-    success: z.ZodBoolean;
-}, "strip", z.ZodTypeAny, {
-    success: boolean;
-}, {
-    success: boolean;
-}>;
-export type SubmitPointsResponse = z.infer<typeof SubmitPointsResponseSchema>;
-export declare const WeeklyRollOverResponseSchema: z.ZodObject<{
-    success: z.ZodBoolean;
-    nextSeasonId: z.ZodString;
-}, "strip", z.ZodTypeAny, {
-    success: boolean;
-    nextSeasonId: string;
-}, {
-    success: boolean;
-    nextSeasonId: string;
-}>;
-export type WeeklyRollOverResponse = z.infer<typeof WeeklyRollOverResponseSchema>;
 export declare const UndoCardResponseSchema: z.ZodObject<{
     success: z.ZodBoolean;
 }, "strip", z.ZodTypeAny, {

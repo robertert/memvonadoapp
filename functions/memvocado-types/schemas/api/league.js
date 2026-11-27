@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.GetUserGroupResponseSchema = exports.GetAllLeaguesInfoResponseSchema = exports.GetLeagueInfoResponseSchema = exports.UpdateUserLeagueRequestSchema = exports.GetUserGroupRequestSchema = exports.GetLeagueInfoRequestSchema = void 0;
+exports.GetUserGroupResponseSchema = exports.GetAllLeaguesInfoResponseSchema = exports.GetLeagueInfoResponseSchema = exports.GetUserGroupRequestSchema = exports.GetLeagueInfoRequestSchema = void 0;
 const zod_1 = require("zod");
 // ===========================
 // League request schemas
@@ -12,14 +12,6 @@ exports.GetLeagueInfoRequestSchema = zod_1.z
     .strict();
 exports.GetUserGroupRequestSchema = zod_1.z
     .object({
-    userId: zod_1.z.string(),
-    seasonId: zod_1.z.string().optional(),
-})
-    .strict();
-exports.UpdateUserLeagueRequestSchema = zod_1.z
-    .object({
-    userId: zod_1.z.string(),
-    newLeague: zod_1.z.number().int().min(1).max(15),
     seasonId: zod_1.z.string().optional(),
 })
     .strict();

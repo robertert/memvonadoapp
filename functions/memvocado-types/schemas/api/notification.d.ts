@@ -1,96 +1,20 @@
 import { z } from "zod";
 export declare const GetNotificationsRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
     limit: z.ZodOptional<z.ZodNumber>;
 }, "strict", z.ZodTypeAny, {
-    userId: string;
     limit?: number | undefined;
 }, {
-    userId: string;
     limit?: number | undefined;
 }>;
 export type GetNotificationsRequest = z.infer<typeof GetNotificationsRequestSchema>;
 export declare const MarkNotificationReadRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
     notificationId: z.ZodString;
 }, "strict", z.ZodTypeAny, {
-    userId: string;
     notificationId: string;
 }, {
-    userId: string;
     notificationId: string;
 }>;
 export type MarkNotificationReadRequest = z.infer<typeof MarkNotificationReadRequestSchema>;
-export declare const CreateNotificationRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
-    notification: z.ZodObject<Omit<{
-        title: z.ZodString;
-        body: z.ZodString;
-        type: z.ZodEnum<["info", "success", "warning", "error"]>;
-        linkTo: z.ZodNullable<z.ZodOptional<z.ZodString>>;
-        read: z.ZodDefault<z.ZodBoolean>;
-        createdAt: z.ZodEffects<z.ZodDate, Date, unknown>;
-        readAt: z.ZodOptional<z.ZodEffects<z.ZodDate, Date, unknown>>;
-    } & {
-        id: z.ZodString;
-    }, "id" | "createdAt" | "readAt">, "strict", z.ZodTypeAny, {
-        type: "success" | "info" | "warning" | "error";
-        title: string;
-        body: string;
-        read: boolean;
-        linkTo?: string | null | undefined;
-    }, {
-        type: "success" | "info" | "warning" | "error";
-        title: string;
-        body: string;
-        linkTo?: string | null | undefined;
-        read?: boolean | undefined;
-    }>;
-}, "strict", z.ZodTypeAny, {
-    userId: string;
-    notification: {
-        type: "success" | "info" | "warning" | "error";
-        title: string;
-        body: string;
-        read: boolean;
-        linkTo?: string | null | undefined;
-    };
-}, {
-    userId: string;
-    notification: {
-        type: "success" | "info" | "warning" | "error";
-        title: string;
-        body: string;
-        linkTo?: string | null | undefined;
-        read?: boolean | undefined;
-    };
-}>;
-export type CreateNotificationRequest = z.infer<typeof CreateNotificationRequestSchema>;
-export declare const NotifyStreakBrokenRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
-}, "strict", z.ZodTypeAny, {
-    userId: string;
-}, {
-    userId: string;
-}>;
-export type NotifyStreakBrokenRequest = z.infer<typeof NotifyStreakBrokenRequestSchema>;
-export declare const NotifySeasonEndRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
-    seasonId: z.ZodString;
-    finalPosition: z.ZodOptional<z.ZodNumber>;
-    leagueNumber: z.ZodOptional<z.ZodNumber>;
-}, "strict", z.ZodTypeAny, {
-    userId: string;
-    seasonId: string;
-    leagueNumber?: number | undefined;
-    finalPosition?: number | undefined;
-}, {
-    userId: string;
-    seasonId: string;
-    leagueNumber?: number | undefined;
-    finalPosition?: number | undefined;
-}>;
-export type NotifySeasonEndRequest = z.infer<typeof NotifySeasonEndRequestSchema>;
 export declare const GetNotificationsResponseSchema: z.ZodObject<{
     notifications: z.ZodArray<z.ZodObject<{
         title: z.ZodString;

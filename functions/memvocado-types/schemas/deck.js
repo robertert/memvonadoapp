@@ -60,9 +60,10 @@ exports.LearningModeSchema = zod_1.z.enum(["srs", "all_in_one"]);
  */
 exports.DeckSettingsSchema = zod_1.z
     .object({
+    /** Reviews per day; undefined means no limit, which is the default. */
     dueCardsNumPerDay: zod_1.z.number().min(0).optional(),
+    /** New items per day; undefined falls back to the user's `dailyNew`. */
     newCardsNumPerDay: zod_1.z.number().min(0).optional(),
-    zenMode: zod_1.z.boolean().default(false),
     shuffleNewCards: zod_1.z.boolean().default(false),
     learningMode: exports.LearningModeSchema.optional(), // undefined = never selected
     bidirectional: zod_1.z.boolean().default(false),

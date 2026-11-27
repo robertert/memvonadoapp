@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.IsCurrentUserAdminResponseSchema = exports.ToggleFollowResponseSchema = exports.ToggleFollowRequestSchema = exports.GetPublicUserProfileResponseSchema = exports.GetPublicUserProfileRequestSchema = exports.GetUserByUsernameResponseSchema = exports.GetUserByUsernameRequestSchema = exports.UpdateCardProgressAllInOneResponseSchema = exports.UpdateCardProgressAllInOneRequestSchema = exports.UndoCardResponseSchema = exports.WeeklyRollOverResponseSchema = exports.SubmitPointsResponseSchema = exports.GetCurrentSeasonResponseSchema = exports.ServerNowSchema = exports.GetUserAwardsResponseSchema = exports.GetUserActivityHeatmapResponseSchema = exports.GetUserProfileResponseSchema = exports.GetUserSettingsResponseSchema = exports.GetUserProgressResponseSchema = exports.UpdateUserStreakOnLoginResponseSchema = exports.UpdateUserStreakIfQualifiedResponseSchema = exports.UpdateUserSettingsRequestSchema = exports.SubmitPointsRequestSchema = exports.GetUserAwardsRequestSchema = exports.GetUserActivityHeatmapRequestSchema = exports.GetUserProfileRequestSchema = exports.GetUserSettingsRequestSchema = exports.UndoCardRequestSchema = exports.GetUserProgressRequestSchema = exports.UpdateCardProgressRequestSchema = exports.GetUserDecksRequestSchema = exports.UpdateUserStreakOnLoginRequestSchema = exports.UpdateUserStreakIfQualifiedRequestSchema = void 0;
+exports.IsCurrentUserAdminResponseSchema = exports.ToggleFollowResponseSchema = exports.ToggleFollowRequestSchema = exports.GetPublicUserProfileResponseSchema = exports.GetPublicUserProfileRequestSchema = exports.GetUserByUsernameResponseSchema = exports.GetUserByUsernameRequestSchema = exports.UpdateCardProgressAllInOneResponseSchema = exports.UpdateCardProgressAllInOneRequestSchema = exports.UndoCardResponseSchema = exports.GetCurrentSeasonResponseSchema = exports.ServerNowSchema = exports.GetUserAwardsResponseSchema = exports.GetUserActivityHeatmapResponseSchema = exports.GetUserProfileResponseSchema = exports.GetUserSettingsResponseSchema = exports.GetUserProgressResponseSchema = exports.UpdateUserStreakOnLoginResponseSchema = exports.UpdateUserStreakIfQualifiedResponseSchema = exports.UpdateUserSettingsRequestSchema = exports.GetUserAwardsRequestSchema = exports.GetUserActivityHeatmapRequestSchema = exports.GetUserProfileRequestSchema = exports.GetUserSettingsRequestSchema = exports.UndoCardRequestSchema = exports.GetUserProgressRequestSchema = exports.UpdateCardProgressRequestSchema = exports.GetUserDecksRequestSchema = exports.UpdateUserStreakOnLoginRequestSchema = exports.UpdateUserStreakIfQualifiedRequestSchema = void 0;
 const zod_1 = require("zod");
 const index_1 = require("../index");
 const base_1 = require("../base");
@@ -12,14 +12,19 @@ exports.UpdateUserStreakIfQualifiedRequestSchema = zod_1.z.object({}).strict();
 exports.UpdateUserStreakOnLoginRequestSchema = zod_1.z
     .object({})
     .strict();
+/**
+ * `targetUserId` oznacza *innego* użytkownika, nie wołającego - wołający jest
+ * brany z tokena. Podany obcy identyfikator zwraca wyłącznie publiczne talie
+ * tej osoby; wcześniej handler zwracał wszystkie, a ekran publicznego profilu
+ * odfiltrowywał prywatne dopiero po ich pobraniu.
+ */
 exports.GetUserDecksRequestSchema = zod_1.z
     .object({
-    userId: zod_1.z.string(),
+    targetUserId: zod_1.z.string().optional(),
 })
     .strict();
 exports.UpdateCardProgressRequestSchema = zod_1.z
     .object({
-    userId: zod_1.z.string(),
     deckId: zod_1.z.string(),
     card: card_1.CardSchema,
     // scheduledTime w ms (client time, offset od „teraz”)
@@ -28,11 +33,7 @@ exports.UpdateCardProgressRequestSchema = zod_1.z
     direction: zod_1.z.enum(["forward", "reverse"]).optional(),
 })
     .strict();
-exports.GetUserProgressRequestSchema = zod_1.z
-    .object({
-    userId: zod_1.z.string(),
-})
-    .strict();
+exports.GetUserProgressRequestSchema = zod_1.z.object({}).strict();
 exports.UndoCardRequestSchema = zod_1.z
     .object({
     deckId: zod_1.z.string(),
@@ -40,36 +41,18 @@ exports.UndoCardRequestSchema = zod_1.z
     dailyStats: index_1.DailyStatsSchema,
 })
     .strict();
-exports.GetUserSettingsRequestSchema = zod_1.z
-    .object({
-    userId: zod_1.z.string(),
-})
-    .strict();
-exports.GetUserProfileRequestSchema = zod_1.z
-    .object({
-    userId: zod_1.z.string(),
-})
-    .strict();
+exports.GetUserSettingsRequestSchema = zod_1.z.object({}).strict();
+exports.GetUserProfileRequestSchema = zod_1.z.object({}).strict();
+/** `targetUserId` jak w GetUserDecksRequestSchema: cel, nie wołający. */
 exports.GetUserActivityHeatmapRequestSchema = zod_1.z
     .object({
-    userId: zod_1.z.string(),
+    targetUserId: zod_1.z.string().optional(),
     weeks: zod_1.z.number().int().positive().optional(),
 })
     .strict();
-exports.GetUserAwardsRequestSchema = zod_1.z
-    .object({
-    userId: zod_1.z.string(),
-})
-    .strict();
-exports.SubmitPointsRequestSchema = zod_1.z
-    .object({
-    userId: zod_1.z.string(),
-    delta: zod_1.z.number().int(),
-})
-    .strict();
+exports.GetUserAwardsRequestSchema = zod_1.z.object({}).strict();
 exports.UpdateUserSettingsRequestSchema = zod_1.z
     .object({
-    userId: zod_1.z.string(),
     settings: index_1.UserSettingsSchema,
 })
     .strict();
@@ -131,13 +114,6 @@ exports.GetCurrentSeasonResponseSchema = zod_1.z.object({
 // ============================================================================
 // Season helpers – mutation endpoints
 // ============================================================================
-exports.SubmitPointsResponseSchema = zod_1.z.object({
-    success: zod_1.z.boolean(),
-});
-exports.WeeklyRollOverResponseSchema = zod_1.z.object({
-    success: zod_1.z.boolean(),
-    nextSeasonId: zod_1.z.string(),
-});
 exports.UndoCardResponseSchema = zod_1.z.object({
     success: zod_1.z.boolean(),
 });

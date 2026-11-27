@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.NotifySeasonEndResponseSchema = exports.NotifyStreakBrokenResponseSchema = exports.CreateNotificationResponseSchema = exports.MarkNotificationReadResponseSchema = exports.GetNotificationsResponseSchema = exports.NotifySeasonEndRequestSchema = exports.NotifyStreakBrokenRequestSchema = exports.CreateNotificationRequestSchema = exports.MarkNotificationReadRequestSchema = exports.GetNotificationsRequestSchema = void 0;
+exports.NotifySeasonEndResponseSchema = exports.NotifyStreakBrokenResponseSchema = exports.CreateNotificationResponseSchema = exports.MarkNotificationReadResponseSchema = exports.GetNotificationsResponseSchema = exports.MarkNotificationReadRequestSchema = exports.GetNotificationsRequestSchema = void 0;
 const zod_1 = require("zod");
 const index_1 = require("../index");
 // ===========================
@@ -8,37 +8,12 @@ const index_1 = require("../index");
 // ===========================
 exports.GetNotificationsRequestSchema = zod_1.z
     .object({
-    userId: zod_1.z.string(),
     limit: zod_1.z.number().int().min(1).max(200).optional(),
 })
     .strict();
 exports.MarkNotificationReadRequestSchema = zod_1.z
     .object({
-    userId: zod_1.z.string(),
     notificationId: zod_1.z.string(),
-})
-    .strict();
-exports.CreateNotificationRequestSchema = zod_1.z
-    .object({
-    userId: zod_1.z.string(),
-    notification: index_1.NotificationSchema.omit({
-        createdAt: true,
-        readAt: true,
-        id: true,
-    }),
-})
-    .strict();
-exports.NotifyStreakBrokenRequestSchema = zod_1.z
-    .object({
-    userId: zod_1.z.string(),
-})
-    .strict();
-exports.NotifySeasonEndRequestSchema = zod_1.z
-    .object({
-    userId: zod_1.z.string(),
-    seasonId: zod_1.z.string(),
-    finalPosition: zod_1.z.number().int().optional(),
-    leagueNumber: zod_1.z.number().int().optional(),
 })
     .strict();
 // ===========================

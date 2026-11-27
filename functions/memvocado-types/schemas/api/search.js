@@ -11,15 +11,10 @@ exports.SearchDecksRequestSchema = zod_1.z
     .object({
     searchText: zod_1.z.string().optional(),
     filters: search_1.SearchFiltersSchema.optional(),
-    userId: zod_1.z.string().optional(),
     limit: zod_1.z.number().int().min(1).max(100).optional(),
 })
     .strict();
-exports.GetSearchLogsRequestSchema = zod_1.z
-    .object({
-    userId: zod_1.z.string(),
-})
-    .strict();
+exports.GetSearchLogsRequestSchema = zod_1.z.object({}).strict();
 // ===========================
 // Search response schemas
 // ===========================

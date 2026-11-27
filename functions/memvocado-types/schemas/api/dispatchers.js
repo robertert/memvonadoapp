@@ -15,6 +15,18 @@ exports.ACTION_TO_DISPATCHER = exports.WARM_ACTION = exports.DOMAIN_ACTIONS = vo
  *   `createDispatcher` rejestruje dokładnie te akcje i żadnych innych.
  *
  * Dodanie akcji: dopisz ją tutaj, a kompilator wskaże obie strony do uzupełnienia.
+ * Każda nowa akcja musi też trafić do jednego z kubełków w `authorization.ts` -
+ * inaczej build nie przejdzie.
+ *
+ * Z tej mapy usunięto siedem operacji uprzywilejowanych, które nie miały
+ * konsumenta ani w aplikacji, ani w backendzie, a jako callable były wyłącznie
+ * powierzchnią ataku: `submitPoints` (dowolne punkty ligowe dowolnemu
+ * użytkownikowi), `weeklyRollOver` (globalne zamknięcie sezonu bez auth, dziś
+ * scheduled trigger), `createNotification`/`notifyStreakBroken`/
+ * `notifySeasonEnd` (wstrzyknięcie treści z deep linkiem), `assignUserToGroup`
+ * i `updateUserLeague` (manipulacja ligą). Lista nazw żyje w
+ * `authorization.ts` jako `FORBIDDEN_CALLABLE_ACTIONS`, żeby przywrócenie
+ * którejkolwiek wymagało świadomej decyzji.
  */
 exports.DOMAIN_ACTIONS = {
     authApi: [
@@ -61,25 +73,9 @@ exports.DOMAIN_ACTIONS = {
         "getCardsByIds",
     ],
     fileApi: ["processFile", "scanDocument", "extractTextFromImage"],
-    leagueApi: [
-        "getLeagueInfo",
-        "getAllLeaguesInfo",
-        "getUserGroup",
-        "updateUserLeague",
-    ],
-    notificationApi: [
-        "getNotifications",
-        "markNotificationRead",
-        "createNotification",
-        "notifyStreakBroken",
-        "notifySeasonEnd",
-    ],
-    rankingApi: [
-        "getLeaderboard",
-        "getUserRanking",
-        "getFollowingRankings",
-        "assignUserToGroup",
-    ],
+    leagueApi: ["getLeagueInfo", "getAllLeaguesInfo", "getUserGroup"],
+    notificationApi: ["getNotifications", "markNotificationRead"],
+    rankingApi: ["getLeaderboard", "getUserRanking", "getFollowingRankings"],
     searchApi: ["searchDecks", "getSearchLogs"],
     translationApi: [
         "translateText",
@@ -97,8 +93,6 @@ exports.DOMAIN_ACTIONS = {
         "getUserSettings",
         "serverNow",
         "getCurrentSeason",
-        "submitPoints",
-        "weeklyRollOver",
         "updateUserSettings",
         "getUserProfile",
         "getUserActivityHeatmap",

@@ -8,30 +8,13 @@ export declare const GetLeagueInfoRequestSchema: z.ZodObject<{
 }>;
 export type GetLeagueInfoRequest = z.infer<typeof GetLeagueInfoRequestSchema>;
 export declare const GetUserGroupRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
     seasonId: z.ZodOptional<z.ZodString>;
 }, "strict", z.ZodTypeAny, {
-    userId: string;
     seasonId?: string | undefined;
 }, {
-    userId: string;
     seasonId?: string | undefined;
 }>;
 export type GetUserGroupRequest = z.infer<typeof GetUserGroupRequestSchema>;
-export declare const UpdateUserLeagueRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
-    newLeague: z.ZodNumber;
-    seasonId: z.ZodOptional<z.ZodString>;
-}, "strict", z.ZodTypeAny, {
-    userId: string;
-    newLeague: number;
-    seasonId?: string | undefined;
-}, {
-    userId: string;
-    newLeague: number;
-    seasonId?: string | undefined;
-}>;
-export type UpdateUserLeagueRequest = z.infer<typeof UpdateUserLeagueRequestSchema>;
 export declare const GetLeagueInfoResponseSchema: z.ZodObject<{
     league: z.ZodObject<{
         id: z.ZodNumber;

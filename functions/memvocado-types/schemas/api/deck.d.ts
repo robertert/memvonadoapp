@@ -295,21 +295,18 @@ export declare const UpdateUserDeckSettingsRequestSchema: z.ZodObject<{
     settings: z.ZodObject<{
         dueCardsNumPerDay: z.ZodOptional<z.ZodOptional<z.ZodNumber>>;
         newCardsNumPerDay: z.ZodOptional<z.ZodOptional<z.ZodNumber>>;
-        zenMode: z.ZodOptional<z.ZodDefault<z.ZodBoolean>>;
         shuffleNewCards: z.ZodOptional<z.ZodDefault<z.ZodBoolean>>;
         learningMode: z.ZodOptional<z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>>;
         bidirectional: z.ZodOptional<z.ZodDefault<z.ZodBoolean>>;
     }, "strict", z.ZodTypeAny, {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
     }, {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -318,7 +315,6 @@ export declare const UpdateUserDeckSettingsRequestSchema: z.ZodObject<{
     settings: {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -328,7 +324,6 @@ export declare const UpdateUserDeckSettingsRequestSchema: z.ZodObject<{
     settings: {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -1133,12 +1128,10 @@ export declare const GetUserDecksResponseSchema: z.ZodObject<{
         settings: z.ZodObject<{
             dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
             newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
-            zenMode: z.ZodDefault<z.ZodBoolean>;
             shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
             learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
             bidirectional: z.ZodDefault<z.ZodBoolean>;
         }, "strict", z.ZodTypeAny, {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -1147,7 +1140,6 @@ export declare const GetUserDecksResponseSchema: z.ZodObject<{
         }, {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;
@@ -1187,7 +1179,6 @@ export declare const GetUserDecksResponseSchema: z.ZodObject<{
         updatedAt: Date;
         cardsNum: number;
         settings: {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -1219,7 +1210,6 @@ export declare const GetUserDecksResponseSchema: z.ZodObject<{
         settings: {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;
@@ -1251,7 +1241,6 @@ export declare const GetUserDecksResponseSchema: z.ZodObject<{
         updatedAt: Date;
         cardsNum: number;
         settings: {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -1285,7 +1274,6 @@ export declare const GetUserDecksResponseSchema: z.ZodObject<{
         settings: {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;
@@ -1443,12 +1431,10 @@ export declare const StartLearningDeckResponseSchema: z.ZodObject<{
         settings: z.ZodObject<{
             dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
             newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
-            zenMode: z.ZodDefault<z.ZodBoolean>;
             shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
             learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
             bidirectional: z.ZodDefault<z.ZodBoolean>;
         }, "strict", z.ZodTypeAny, {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -1457,7 +1443,6 @@ export declare const StartLearningDeckResponseSchema: z.ZodObject<{
         }, {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;
@@ -1497,7 +1482,6 @@ export declare const StartLearningDeckResponseSchema: z.ZodObject<{
         updatedAt: Date;
         cardsNum: number;
         settings: {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -1529,7 +1513,6 @@ export declare const StartLearningDeckResponseSchema: z.ZodObject<{
         settings: {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;
@@ -1562,7 +1545,6 @@ export declare const StartLearningDeckResponseSchema: z.ZodObject<{
         updatedAt: Date;
         cardsNum: number;
         settings: {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -1597,7 +1579,6 @@ export declare const StartLearningDeckResponseSchema: z.ZodObject<{
         settings: {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;
@@ -1652,12 +1633,10 @@ export declare const GetUserDeckDetailsResponseSchema: z.ZodObject<{
         settings: z.ZodObject<{
             dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
             newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
-            zenMode: z.ZodDefault<z.ZodBoolean>;
             shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
             learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
             bidirectional: z.ZodDefault<z.ZodBoolean>;
         }, "strict", z.ZodTypeAny, {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -1666,7 +1645,6 @@ export declare const GetUserDeckDetailsResponseSchema: z.ZodObject<{
         }, {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;
@@ -1706,7 +1684,6 @@ export declare const GetUserDeckDetailsResponseSchema: z.ZodObject<{
         updatedAt: Date;
         cardsNum: number;
         settings: {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -1738,7 +1715,6 @@ export declare const GetUserDeckDetailsResponseSchema: z.ZodObject<{
         settings: {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;
@@ -1771,7 +1747,6 @@ export declare const GetUserDeckDetailsResponseSchema: z.ZodObject<{
         updatedAt: Date;
         cardsNum: number;
         settings: {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -1806,7 +1781,6 @@ export declare const GetUserDeckDetailsResponseSchema: z.ZodObject<{
         settings: {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;
@@ -3606,12 +3580,10 @@ export declare const StartLearningSessionResponseSchema: z.ZodObject<{
         settings: z.ZodObject<{
             dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
             newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
-            zenMode: z.ZodDefault<z.ZodBoolean>;
             shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
             learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
             bidirectional: z.ZodDefault<z.ZodBoolean>;
         }, "strict", z.ZodTypeAny, {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -3620,7 +3592,6 @@ export declare const StartLearningSessionResponseSchema: z.ZodObject<{
         }, {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;
@@ -3660,7 +3631,6 @@ export declare const StartLearningSessionResponseSchema: z.ZodObject<{
         updatedAt: Date;
         cardsNum: number;
         settings: {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -3692,7 +3662,6 @@ export declare const StartLearningSessionResponseSchema: z.ZodObject<{
         settings: {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;
@@ -3733,7 +3702,6 @@ export declare const StartLearningSessionResponseSchema: z.ZodObject<{
         updatedAt: Date;
         cardsNum: number;
         settings: {
-            zenMode: boolean;
             shuffleNewCards: boolean;
             bidirectional: boolean;
             dueCardsNumPerDay?: number | undefined;
@@ -3828,7 +3796,6 @@ export declare const StartLearningSessionResponseSchema: z.ZodObject<{
         settings: {
             dueCardsNumPerDay?: number | undefined;
             newCardsNumPerDay?: number | undefined;
-            zenMode?: boolean | undefined;
             shuffleNewCards?: boolean | undefined;
             learningMode?: "srs" | "all_in_one" | undefined;
             bidirectional?: boolean | undefined;

@@ -1,51 +1,28 @@
 import { z } from "zod";
 export declare const GetLeaderboardRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
     seasonId: z.ZodOptional<z.ZodString>;
 }, "strict", z.ZodTypeAny, {
-    userId: string;
     seasonId?: string | undefined;
 }, {
-    userId: string;
     seasonId?: string | undefined;
 }>;
 export type GetLeaderboardRequest = z.infer<typeof GetLeaderboardRequestSchema>;
 export declare const GetUserRankingRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
     seasonId: z.ZodOptional<z.ZodString>;
 }, "strict", z.ZodTypeAny, {
-    userId: string;
     seasonId?: string | undefined;
 }, {
-    userId: string;
     seasonId?: string | undefined;
 }>;
 export type GetUserRankingRequest = z.infer<typeof GetUserRankingRequestSchema>;
 export declare const GetFollowingRankingsRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
     seasonId: z.ZodOptional<z.ZodString>;
 }, "strict", z.ZodTypeAny, {
-    userId: string;
     seasonId?: string | undefined;
 }, {
-    userId: string;
     seasonId?: string | undefined;
 }>;
 export type GetFollowingRankingsRequest = z.infer<typeof GetFollowingRankingsRequestSchema>;
-export declare const AssignUserToGroupRequestSchema: z.ZodObject<{
-    userId: z.ZodString;
-    leagueNumber: z.ZodNumber;
-    seasonId: z.ZodString;
-}, "strict", z.ZodTypeAny, {
-    userId: string;
-    seasonId: string;
-    leagueNumber: number;
-}, {
-    userId: string;
-    seasonId: string;
-    leagueNumber: number;
-}>;
-export type AssignUserToGroupRequest = z.infer<typeof AssignUserToGroupRequestSchema>;
 export declare const GetLeaderboardResponseSchema: z.ZodObject<{
     entries: z.ZodArray<z.ZodObject<{
         userId: z.ZodString;

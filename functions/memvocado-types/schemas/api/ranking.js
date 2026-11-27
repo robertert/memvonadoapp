@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AssignUserToGroupResponseSchema = exports.GetFollowingRankingsResponseSchema = exports.GetUserRankingResponseSchema = exports.GetLeaderboardResponseSchema = exports.AssignUserToGroupRequestSchema = exports.GetFollowingRankingsRequestSchema = exports.GetUserRankingRequestSchema = exports.GetLeaderboardRequestSchema = void 0;
+exports.AssignUserToGroupResponseSchema = exports.GetFollowingRankingsResponseSchema = exports.GetUserRankingResponseSchema = exports.GetLeaderboardResponseSchema = exports.GetFollowingRankingsRequestSchema = exports.GetUserRankingRequestSchema = exports.GetLeaderboardRequestSchema = void 0;
 const zod_1 = require("zod");
 const base_1 = require("../base");
 // ===========================
@@ -8,27 +8,17 @@ const base_1 = require("../base");
 // ===========================
 exports.GetLeaderboardRequestSchema = zod_1.z
     .object({
-    userId: zod_1.z.string(),
     seasonId: zod_1.z.string().optional(),
 })
     .strict();
 exports.GetUserRankingRequestSchema = zod_1.z
     .object({
-    userId: zod_1.z.string(),
     seasonId: zod_1.z.string().optional(),
 })
     .strict();
 exports.GetFollowingRankingsRequestSchema = zod_1.z
     .object({
-    userId: zod_1.z.string(),
     seasonId: zod_1.z.string().optional(),
-})
-    .strict();
-exports.AssignUserToGroupRequestSchema = zod_1.z
-    .object({
-    userId: zod_1.z.string(),
-    leagueNumber: zod_1.z.number().int().min(1).max(15),
-    seasonId: zod_1.z.string(),
 })
     .strict();
 // ===========================

@@ -150,14 +150,14 @@ export type LearningMode = z.infer<typeof LearningModeSchema>;
  * Ustawienia talii kart
  */
 export declare const DeckSettingsSchema: z.ZodObject<{
+    /** Reviews per day; undefined means no limit, which is the default. */
     dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+    /** New items per day; undefined falls back to the user's `dailyNew`. */
     newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
-    zenMode: z.ZodDefault<z.ZodBoolean>;
     shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
     learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
     bidirectional: z.ZodDefault<z.ZodBoolean>;
 }, "strict", z.ZodTypeAny, {
-    zenMode: boolean;
     shuffleNewCards: boolean;
     bidirectional: boolean;
     dueCardsNumPerDay?: number | undefined;
@@ -166,7 +166,6 @@ export declare const DeckSettingsSchema: z.ZodObject<{
 }, {
     dueCardsNumPerDay?: number | undefined;
     newCardsNumPerDay?: number | undefined;
-    zenMode?: boolean | undefined;
     shuffleNewCards?: boolean | undefined;
     learningMode?: "srs" | "all_in_one" | undefined;
     bidirectional?: boolean | undefined;
@@ -207,14 +206,14 @@ export type DailyStats = z.infer<typeof DailyStatsSchema>;
 export declare const DeckLearningCoreSchema: z.ZodObject<{
     title: z.ZodString;
     settings: z.ZodObject<{
+        /** Reviews per day; undefined means no limit, which is the default. */
         dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+        /** New items per day; undefined falls back to the user's `dailyNew`. */
         newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
-        zenMode: z.ZodDefault<z.ZodBoolean>;
         shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
         learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
         bidirectional: z.ZodDefault<z.ZodBoolean>;
     }, "strict", z.ZodTypeAny, {
-        zenMode: boolean;
         shuffleNewCards: boolean;
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
@@ -223,7 +222,6 @@ export declare const DeckLearningCoreSchema: z.ZodObject<{
     }, {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -231,7 +229,6 @@ export declare const DeckLearningCoreSchema: z.ZodObject<{
 }, "strict", z.ZodTypeAny, {
     title: string;
     settings: {
-        zenMode: boolean;
         shuffleNewCards: boolean;
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
@@ -243,7 +240,6 @@ export declare const DeckLearningCoreSchema: z.ZodObject<{
     settings: {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -310,14 +306,14 @@ export declare const DeckLearningDataSchema: z.ZodObject<{
 } & {
     title: z.ZodString;
     settings: z.ZodObject<{
+        /** Reviews per day; undefined means no limit, which is the default. */
         dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+        /** New items per day; undefined falls back to the user's `dailyNew`. */
         newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
-        zenMode: z.ZodDefault<z.ZodBoolean>;
         shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
         learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
         bidirectional: z.ZodDefault<z.ZodBoolean>;
     }, "strict", z.ZodTypeAny, {
-        zenMode: boolean;
         shuffleNewCards: boolean;
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
@@ -326,7 +322,6 @@ export declare const DeckLearningDataSchema: z.ZodObject<{
     }, {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -366,7 +361,6 @@ export declare const DeckLearningDataSchema: z.ZodObject<{
     updatedAt: Date;
     cardsNum: number;
     settings: {
-        zenMode: boolean;
         shuffleNewCards: boolean;
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
@@ -398,7 +392,6 @@ export declare const DeckLearningDataSchema: z.ZodObject<{
     settings: {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -435,14 +428,14 @@ export declare const StoredDeckLearningDataSchema: z.ZodObject<{
     id: z.ZodString;
     cardsNum: z.ZodNumber;
     settings: z.ZodObject<{
+        /** Reviews per day; undefined means no limit, which is the default. */
         dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+        /** New items per day; undefined falls back to the user's `dailyNew`. */
         newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
-        zenMode: z.ZodDefault<z.ZodBoolean>;
         shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
         learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
         bidirectional: z.ZodDefault<z.ZodBoolean>;
     }, "strict", z.ZodTypeAny, {
-        zenMode: boolean;
         shuffleNewCards: boolean;
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
@@ -451,7 +444,6 @@ export declare const StoredDeckLearningDataSchema: z.ZodObject<{
     }, {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -489,7 +481,6 @@ export declare const StoredDeckLearningDataSchema: z.ZodObject<{
     updatedAt: Date;
     cardsNum: number;
     settings: {
-        zenMode: boolean;
         shuffleNewCards: boolean;
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
@@ -513,7 +504,6 @@ export declare const StoredDeckLearningDataSchema: z.ZodObject<{
     settings: {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -568,21 +558,18 @@ export type DeckCoreUpdate = z.infer<typeof DeckCoreUpdateSchema>;
 export declare const DeckSettingsUpdateSchema: z.ZodObject<{
     dueCardsNumPerDay: z.ZodOptional<z.ZodOptional<z.ZodNumber>>;
     newCardsNumPerDay: z.ZodOptional<z.ZodOptional<z.ZodNumber>>;
-    zenMode: z.ZodOptional<z.ZodDefault<z.ZodBoolean>>;
     shuffleNewCards: z.ZodOptional<z.ZodDefault<z.ZodBoolean>>;
     learningMode: z.ZodOptional<z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>>;
     bidirectional: z.ZodOptional<z.ZodDefault<z.ZodBoolean>>;
 }, "strict", z.ZodTypeAny, {
     dueCardsNumPerDay?: number | undefined;
     newCardsNumPerDay?: number | undefined;
-    zenMode?: boolean | undefined;
     shuffleNewCards?: boolean | undefined;
     learningMode?: "srs" | "all_in_one" | undefined;
     bidirectional?: boolean | undefined;
 }, {
     dueCardsNumPerDay?: number | undefined;
     newCardsNumPerDay?: number | undefined;
-    zenMode?: boolean | undefined;
     shuffleNewCards?: boolean | undefined;
     learningMode?: "srs" | "all_in_one" | undefined;
     bidirectional?: boolean | undefined;
@@ -628,14 +615,14 @@ export type DeckUpdate = z.infer<typeof DeckUpdateSchema>;
 export declare const DeckLearningDataUpdateSchema: z.ZodObject<{
     title: z.ZodOptional<z.ZodString>;
     settings: z.ZodOptional<z.ZodObject<{
+        /** Reviews per day; undefined means no limit, which is the default. */
         dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+        /** New items per day; undefined falls back to the user's `dailyNew`. */
         newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
-        zenMode: z.ZodDefault<z.ZodBoolean>;
         shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
         learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
         bidirectional: z.ZodDefault<z.ZodBoolean>;
     }, "strict", z.ZodTypeAny, {
-        zenMode: boolean;
         shuffleNewCards: boolean;
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
@@ -644,7 +631,6 @@ export declare const DeckLearningDataUpdateSchema: z.ZodObject<{
     }, {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -679,7 +665,6 @@ export declare const DeckLearningDataUpdateSchema: z.ZodObject<{
 }, "strict", z.ZodTypeAny, {
     title?: string | undefined;
     settings?: {
-        zenMode: boolean;
         shuffleNewCards: boolean;
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
@@ -701,7 +686,6 @@ export declare const DeckLearningDataUpdateSchema: z.ZodObject<{
     settings?: {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
-        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
