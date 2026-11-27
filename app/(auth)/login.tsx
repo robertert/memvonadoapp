@@ -83,7 +83,7 @@ export default function LoginScreen(): React.JSX.Element {
     try {
       setIsLoading(true);
 
-      if (!AppleAuthentication.isAvailableAsync()) {
+      if (!(await AppleAuthentication.isAvailableAsync())) {
         Alert.alert("Error", "Apple Sign In is not available on this device");
         return;
       }

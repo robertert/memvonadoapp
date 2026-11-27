@@ -1,17 +1,9 @@
 import {
   getFunctions,
   httpsCallable,
-  httpsCallableFromURL,
-  connectFunctionsEmulator,
   type HttpsCallable,
 } from "firebase/functions";
-import {
-  onAuthStateChanged,
-  onIdTokenChanged,
-  User as FirebaseUser,
-} from "firebase/auth";
 import { app } from "../firebase";
-import { auth } from "../firebase";
 import {
   ACTION_TO_DISPATCHER,
   type AnyAction,
@@ -63,16 +55,11 @@ import {
   GetUserAwardsRequest,
   GetUserAwardsResponse,
   GetUserAwardsResponseSchema,
-  SubmitPointsRequest,
-  SubmitPointsResponse,
-  SubmitPointsResponseSchema,
   UpdateUserSettingsRequest,
   ServerNow,
   ServerNowSchema,
   GetCurrentSeasonResponse,
   GetCurrentSeasonResponseSchema,
-  WeeklyRollOverResponse,
-  WeeklyRollOverResponseSchema,
   UndoCardRequest,
   UndoCardResponse,
   UndoCardResponseSchema,
@@ -91,11 +78,6 @@ import {
   GetUserByUsernameResponse,
   GetUserByUsernameResponseSchema,
 } from "@/types/schemas/api/user";
-import {
-  GetFriendsStreaksRequest,
-  GetFriendsStreaksResponse,
-  GetFriendsStreaksResponseSchema,
-} from "@/types/schemas/api_refs";
 import {
   GetLeagueInfoRequestSchema,
   GetUserGroupRequestSchema,
@@ -435,7 +417,6 @@ export const cloudFunctions = {
   searchDecks: async (
     searchText?: string,
     filters?: SearchFilters,
-    userId?: string,
     limit: number = 20
   ) => {
     const searchDecksFunction = domainCallable<
@@ -445,7 +426,6 @@ export const cloudFunctions = {
     const result = await searchDecksFunction({
       searchText,
       filters,
-      userId,
       limit,
     });
     const validatedData = SearchDecksResponseSchema.safeParse(result.data);
@@ -490,13 +470,17 @@ export const cloudFunctions = {
     return validatedData.data;
   },
 
-  // Get user decks with cards
-  getUserDecks: async (userId: string) => {
+  /**
+   * Own decks, or another user's **public** decks when `targetUserId` is given.
+   * The server does the filtering; the public profile screen used to fetch
+   * everything and hide the private ones client-side.
+   */
+  getUserDecks: async (targetUserId?: string) => {
     const getUserDecksFunction = domainCallable<
       GetUserDecksRequest,
       GetUserDecksResponse
     >(functions, "getUserDecks");
-    const result = await getUserDecksFunction({ userId });
+    const result = await getUserDecksFunction({ targetUserId });
     const validatedData = GetUserDecksResponseSchema.safeParse(result.data);
     if (!validatedData.success) {
       console.error(validatedData.error);
@@ -573,7 +557,6 @@ export const cloudFunctions = {
   },
   // Update card progress after review
   updateCardProgress: async (
-    userId: string,
     deckId: string,
     card: Card,
     scheduledTime: number,
@@ -585,7 +568,6 @@ export const cloudFunctions = {
       SuccessResponse
     >(functions, "updateCardProgress");
     const result = await updateCardProgressFunction({
-      userId,
       deckId,
       card,
       scheduledTime,
@@ -632,12 +614,12 @@ export const cloudFunctions = {
   },
 
   // Get user search logs
-  getSearchLogs: async (userId: string) => {
+  getSearchLogs: async () => {
     const getSearchLogsFunction = domainCallable<
       GetSearchLogsRequest,
       GetSearchLogsResponse
     >(functions, "getSearchLogs");
-    const result = await getSearchLogsFunction({ userId });
+    const result = await getSearchLogsFunction({});
     const validatedData = GetSearchLogsResponseSchema.safeParse(result.data);
     if (!validatedData.success) {
       console.error(validatedData.error);
@@ -647,12 +629,12 @@ export const cloudFunctions = {
   },
 
   // Get user progress and statistics
-  getUserProgress: async (userId: string) => {
+  getUserProgress: async () => {
     const getUserProgressFunction = domainCallable<
       GetUserProgressRequest,
       GetUserProgressResponse
     >(functions, "getUserProgress");
-    const result = await getUserProgressFunction({ userId });
+    const result = await getUserProgressFunction({});
     const validatedData = GetUserProgressResponseSchema.safeParse(result.data);
     if (!validatedData.success) {
       console.error(validatedData.error);
@@ -679,12 +661,12 @@ export const cloudFunctions = {
   },
 
   // Get user settings
-  getUserSettings: async (userId: string) => {
+  getUserSettings: async () => {
     const getUserSettingsFunction = domainCallable<
       GetUserSettingsRequest,
       GetUserSettingsResponse
     >(functions, "getUserSettings");
-    const result = await getUserSettingsFunction({ userId });
+    const result = await getUserSettingsFunction({});
     const validatedData = GetUserSettingsResponseSchema.safeParse(result.data);
     if (!validatedData.success) {
       console.error(validatedData.error);
@@ -936,12 +918,12 @@ export const cloudFunctions = {
   },
 
   // Update user settings
-  updateUserSettings: async (userId: string, settings: UserSettings) => {
+  updateUserSettings: async (settings: UserSettings) => {
     const updateUserSettingsFunction = domainCallable<
       UpdateUserSettingsRequest,
       SuccessResponse
     >(functions, "updateUserSettings");
-    const result = await updateUserSettingsFunction({ userId, settings });
+    const result = await updateUserSettingsFunction({ settings });
     const validatedData = SuccessResponseSchema.safeParse(result.data);
     if (!validatedData.success) {
       console.error(validatedData.error);
@@ -951,12 +933,12 @@ export const cloudFunctions = {
   },
 
   // Get user profile
-  getUserProfile: async (userId: string) => {
+  getUserProfile: async () => {
     const getUserProfileFunction = domainCallable<
       GetUserProfileRequest,
       GetUserProfileResponse
     >(functions, "getUserProfile");
-    const result = await getUserProfileFunction({ userId });
+    const result = await getUserProfileFunction({});
     const validatedData = GetUserProfileResponseSchema.safeParse(result.data);
     if (!validatedData.success) {
       console.error(validatedData.error);
@@ -966,12 +948,12 @@ export const cloudFunctions = {
   },
 
   // Get user activity heatmap
-  getUserActivityHeatmap: async (userId: string, weeks: number = 16) => {
+  getUserActivityHeatmap: async (weeks: number = 16, targetUserId?: string) => {
     const getUserActivityHeatmapFunction = domainCallable<
       GetUserActivityHeatmapRequest,
       GetUserActivityHeatmapResponse
     >(functions, "getUserActivityHeatmap");
-    const result = await getUserActivityHeatmapFunction({ userId, weeks });
+    const result = await getUserActivityHeatmapFunction({ targetUserId, weeks });
     const validatedData = GetUserActivityHeatmapResponseSchema.safeParse(
       result.data
     );
@@ -983,12 +965,12 @@ export const cloudFunctions = {
   },
 
   // Get user awards
-  getUserAwards: async (userId: string) => {
+  getUserAwards: async () => {
     const getUserAwardsFunction = domainCallable<
       GetUserAwardsRequest,
       GetUserAwardsResponse
     >(functions, "getUserAwards");
-    const result = await getUserAwardsFunction({ userId });
+    const result = await getUserAwardsFunction({});
     const validatedData = GetUserAwardsResponseSchema.safeParse(result.data);
     if (!validatedData.success) {
       console.error(validatedData.error);
@@ -997,60 +979,13 @@ export const cloudFunctions = {
     return validatedData.data;
   },
 
-  // Submit points for current season
-  submitPoints: async (userId: string, delta: number) => {
-    const fn = domainCallable<SubmitPointsRequest, SubmitPointsResponse>(
-      functions,
-      "submitPoints"
-    );
-    const result = await fn({ userId, delta });
-    const validatedData = SubmitPointsResponseSchema.safeParse(result.data);
-    if (!validatedData.success) {
-      console.error(validatedData.error);
-      throw new Error("Invalid data returned from submitPoints");
-    }
-    return validatedData.data;
-  },
-
-  // Weekly season roll-over
-  weeklyRollOver: async () => {
-    const fn = domainCallable<Record<string, never>, WeeklyRollOverResponse>(
-      functions,
-      "weeklyRollOver"
-    );
-    const result = await fn({});
-    const validatedData = WeeklyRollOverResponseSchema.safeParse(result.data);
-    if (!validatedData.success) {
-      console.error(validatedData.error);
-      throw new Error("Invalid data returned from weeklyRollOver");
-    }
-    return validatedData.data;
-  },
-
-  // Get friends streaks
-  getFriendsStreaks: async (userId: string) => {
-    const getFriendsStreaksFunction = domainCallable<
-      GetFriendsStreaksRequest,
-      GetFriendsStreaksResponse
-    >(functions, "getFriendsStreaks");
-    const result = await getFriendsStreaksFunction({ userId });
-    const validatedData = GetFriendsStreaksResponseSchema.safeParse(
-      result.data
-    );
-    if (!validatedData.success) {
-      console.error(validatedData.error);
-      throw new Error("Invalid data returned from getFriendsStreaks");
-    }
-    return validatedData.data;
-  },
-
   // Get leaderboard (user's group ranking)
-  getLeaderboard: async (userId: string, seasonId?: string) => {
+  getLeaderboard: async (seasonId?: string) => {
     const getLeaderboardFunction = domainCallable<
       GetLeaderboardRequest,
       GetLeaderboardResponse
     >(functions, "getLeaderboard");
-    const result = await getLeaderboardFunction({ userId, seasonId });
+    const result = await getLeaderboardFunction({ seasonId });
     const validatedData = GetLeaderboardResponseSchema.safeParse(result.data);
     if (!validatedData.success) {
       console.error(validatedData.error);
@@ -1060,12 +995,12 @@ export const cloudFunctions = {
   },
 
   // Get user ranking in their group
-  getUserRanking: async (userId: string, seasonId?: string) => {
+  getUserRanking: async (seasonId?: string) => {
     const getUserRankingFunction = domainCallable<
       GetUserRankingRequest,
       GetUserRankingResponse
     >(functions, "getUserRanking");
-    const result = await getUserRankingFunction({ userId, seasonId });
+    const result = await getUserRankingFunction({ seasonId });
     const validatedData = GetUserRankingResponseSchema.safeParse(result.data);
     if (!validatedData.success) {
       console.error(validatedData.error);
@@ -1075,12 +1010,12 @@ export const cloudFunctions = {
   },
 
   // Get following rankings (friends in their groups)
-  getFollowingRankings: async (userId: string, seasonId?: string) => {
+  getFollowingRankings: async (seasonId?: string) => {
     const getFollowingRankingsFunction = domainCallable<
       GetFollowingRankingsRequest,
       GetFollowingRankingsResponse
     >(functions, "getFollowingRankings");
-    const result = await getFollowingRankingsFunction({ userId, seasonId });
+    const result = await getFollowingRankingsFunction({ seasonId });
     const validatedData = GetFollowingRankingsResponseSchema.safeParse(
       result.data
     );
@@ -1092,12 +1027,12 @@ export const cloudFunctions = {
   },
 
   // Get notifications
-  getNotifications: async (userId: string, limit: number = 50) => {
+  getNotifications: async (limit: number = 50) => {
     const getNotificationsFunction = domainCallable<
       GetNotificationsRequest,
       GetNotificationsResponse
     >(functions, "getNotifications");
-    const result = await getNotificationsFunction({ userId, limit });
+    const result = await getNotificationsFunction({ limit });
     const validatedData = GetNotificationsResponseSchema.safeParse(result.data);
     if (!validatedData.success) {
       console.error(validatedData.error);
@@ -1107,15 +1042,12 @@ export const cloudFunctions = {
   },
 
   // Mark notification as read
-  markNotificationRead: async (userId: string, notificationId: string) => {
+  markNotificationRead: async (notificationId: string) => {
     const markNotificationReadFunction = domainCallable<
       MarkNotificationReadRequest,
       MarkNotificationReadResponse
     >(functions, "markNotificationRead");
-    const result = await markNotificationReadFunction({
-      userId,
-      notificationId,
-    });
+    const result = await markNotificationReadFunction({ notificationId });
     const validatedData = MarkNotificationReadResponseSchema.safeParse(
       result.data
     );
@@ -1159,12 +1091,12 @@ export const cloudFunctions = {
   },
 
   // Get user group info
-  getUserGroup: async (userId: string, seasonId?: string) => {
+  getUserGroup: async (seasonId?: string) => {
     const getUserGroupFunction = domainCallable<
       GetUserGroupRequest,
       GetUserGroupResponse
     >(functions, "getUserGroup");
-    const result = await getUserGroupFunction({ userId, seasonId });
+    const result = await getUserGroupFunction({ seasonId });
     const validatedData = GetUserGroupResponseSchema.safeParse(result.data);
     if (!validatedData.success) {
       console.error(validatedData.error);

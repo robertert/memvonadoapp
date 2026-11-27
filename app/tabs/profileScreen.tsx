@@ -62,10 +62,10 @@ export default function profileScreen(): React.JSX.Element {
       setIsLoading(true);
 
       const [profile, heatmap, awardsData, decks] = await Promise.all([
-        cloudFunctions.getUserProfile(userId!!),
-        cloudFunctions.getUserActivityHeatmap(userId!!, weeks),
-        cloudFunctions.getUserAwards(userId!!),
-        cloudFunctions.getUserDecks(userId!!),
+        cloudFunctions.getUserProfile(),
+        cloudFunctions.getUserActivityHeatmap(weeks),
+        cloudFunctions.getUserAwards(),
+        cloudFunctions.getUserDecks(),
       ]);
 
       setProfileData(profile);

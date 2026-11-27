@@ -16,7 +16,6 @@ import { CATEGORY_OPTIONS } from "../../constants/settings";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ClockIcon, MagnifyingGlassIcon } from "react-native-heroicons/solid";
 import { cloudFunctions } from "../../services/cloudFunctions";
-import { useAuth } from "../../store/auth";
 
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { ScrollView } from "react-native";
@@ -34,7 +33,6 @@ export default function marketplaceScreen(): React.JSX.Element {
   const params = useLocalSearchParams();
   const category = params.category as string;
 
-  const { userId } = useAuth();
 
   const searchTimeout = useRef<NodeJS.Timeout | number | null>(null);
 
@@ -97,8 +95,7 @@ export default function marketplaceScreen(): React.JSX.Element {
 
         const result = await cloudFunctions.searchDecks(
           searchText.trim(),
-          searchFilters,
-          userId || undefined
+          searchFilters
         );
 
         const results = result.results.map(
@@ -145,7 +142,7 @@ export default function marketplaceScreen(): React.JSX.Element {
   async function fetchRecentSearch(): Promise<void> {
     try {
       setIsLoading(true);
-      const result = await cloudFunctions.getSearchLogs(userId || "");
+      const result = await cloudFunctions.getSearchLogs();
       setRecentSearches(result.logs || []);
       setIsLoading(false);
     } catch (error) {

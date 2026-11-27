@@ -44,7 +44,7 @@ export default function DeckSelector({
 
       try {
         setIsLoading(true);
-        const response = await cloudFunctions.getUserDecks(userId);
+        const response = await cloudFunctions.getUserDecks();
         let deckList = response.decks || [];
 
         // Sort by last used (if we have lastUsedDeckId, put it first)

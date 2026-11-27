@@ -50,7 +50,7 @@ export default function MyLibraryScreen(): React.JSX.Element {
       try {
         setIsLoading(true);
         setError(null);
-        const result = await cloudFunctions.getUserDecks(userId as string);
+        const result = await cloudFunctions.getUserDecks();
         if (!isMounted) return;
         setBackendDecks(result.decks || []);
       } catch (e) {

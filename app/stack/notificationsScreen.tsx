@@ -152,10 +152,7 @@ export default function notificationsScreen(): React.JSX.Element {
     try {
       setIsLoading(true);
 
-      const result = await cloudFunctions.getNotifications(
-        userId || "",
-        50
-      );
+      const result = await cloudFunctions.getNotifications(50);
 
       // Transform to NotificationItem format
       const transformedNotifications: NotificationItem[] =
@@ -187,7 +184,7 @@ export default function notificationsScreen(): React.JSX.Element {
     try {
       // Mark as read when dismissed
       setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
-      await cloudFunctions.markNotificationRead(userId, notificationId);
+      await cloudFunctions.markNotificationRead(notificationId);
     } catch (error) {
       console.error("Error marking notification as read:", error);
     }

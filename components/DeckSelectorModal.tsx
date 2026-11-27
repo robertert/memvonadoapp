@@ -57,7 +57,7 @@ export default function DeckSelectorModal({
 
       try {
         setIsLoading(true);
-        const response = await cloudFunctions.getUserDecks(userId);
+        const response = await cloudFunctions.getUserDecks();
         const deckList = response.decks || [];
         setDecks(deckList);
       } catch (error) {

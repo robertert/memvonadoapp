@@ -62,6 +62,25 @@ export interface DeepLinkRoute {
 }
 
 /**
+ * Pull the identifier that follows a known route keyword.
+ *
+ * Depending on the URL shape, expo-linking puts the keyword in `hostname`
+ * (`memvocado://deck/d1/slug` -> hostname "deck", path "d1/slug") or leaves it
+ * as the first path segment (`memvocado:///deck/d1` -> path "deck/d1"). The
+ * identifier is the segment right after the keyword in either case; any
+ * trailing slug is ignored.
+ */
+function firstSegmentAfter(
+  keyword: string,
+  path: string,
+  hostname: string | null
+): string {
+  const segments = path.split("/").filter(Boolean);
+  if (hostname === keyword) return segments[0] || "";
+  return segments[0] === keyword ? segments[1] || "" : "";
+}
+
+/**
  * Parse both `memvocado://` custom scheme and `https://memvocado.com/` Universal Links.
  */
 export function parseDeepLinkUrl(url: string): DeepLinkRoute {
@@ -95,12 +114,7 @@ export function parseDeepLinkUrl(url: string): DeepLinkRoute {
 
     // memvocado://user/{username}
     if (path.startsWith("user/") || parsed.hostname === "user") {
-      const segments = path.split("/").filter(Boolean);
-      // hostname === "user" means the path contains the username
-      const username =
-        parsed.hostname === "user" && segments.length === 0
-          ? (parsed.path || "").replace(/^\//, "")
-          : segments[1] || segments[0] || "";
+      const username = firstSegmentAfter("user", path, parsed.hostname);
       if (username) {
         return {
           type: "user",
@@ -111,11 +125,7 @@ export function parseDeepLinkUrl(url: string): DeepLinkRoute {
 
     // memvocado://deck/{deckId}/{slug?}
     if (path.startsWith("deck/") || parsed.hostname === "deck") {
-      const segments = path.split("/").filter(Boolean);
-      const deckId =
-        parsed.hostname === "deck" && segments.length === 0
-          ? (parsed.path || "").split("/").filter(Boolean)[0] || ""
-          : segments[1] || segments[0] || "";
+      const deckId = firstSegmentAfter("deck", path, parsed.hostname);
       if (deckId) {
         return {
           type: "deck",

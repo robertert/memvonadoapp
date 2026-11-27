@@ -6,8 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { sendPasswordResetEmail } from "firebase/auth";
-import { auth, db } from "../../firebase";
-import { collection, getDocs, where, query } from "firebase/firestore";
+import { auth } from "../../firebase";
 
 export default function resetPassword(): React.JSX.Element {
   const safeArea = useSafeAreaInsets();
@@ -24,23 +23,32 @@ export default function resetPassword(): React.JSX.Element {
     router.back();
   }
 
+  /**
+   * Send the reset email.
+   *
+   * This used to query the whole `users` collection by email while signed out,
+   * to decide whether an account existed. Three problems: it required Firestore
+   * rules open to anonymous reads of every user document, it turned the screen
+   * into an email-existence oracle, and `sendPasswordResetEmail` was called
+   * without `await` - so a failed send still navigated back and reported
+   * success, while the rejection never reached the `catch`.
+   *
+   * Firebase Auth already handles an address with no account, and deliberately
+   * does not reveal which it was. The message below says the same thing either
+   * way, which is the behaviour we want rather than a regression.
+   */
   async function resetHandler(): Promise<void> {
     try {
-      const data = await getDocs(
-        query(collection(db, `users`), where("email", "==", email))
-      );
-
-      if (!data.empty) {
-        sendPasswordResetEmail(auth, email);
-        goBackHandler();
-      } else {
-        setMessage("There is no account connected to that email.");
-      }
-    } catch (e: any) {
-      console.log(e.code);
-      if (e.code === "auth/missing-email" || e.code === "auth/invalid-email") {
+      await sendPasswordResetEmail(auth, email);
+      goBackHandler();
+    } catch (e: unknown) {
+      const code = (e as { code?: string }).code;
+      if (code === "auth/missing-email" || code === "auth/invalid-email") {
         setMessage("Invalid email");
+        return;
       }
+      console.error("Password reset failed:", e);
+      setMessage("Could not send the reset email. Please try again.");
     }
   }
 

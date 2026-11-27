@@ -79,7 +79,10 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
         console.error("Error in auth state handler:", e);
         try {
           await cloudFunctions.ensureUserDocument();
-        } catch {}
+        } catch (createError) {
+          // Best-effort recovery; onboarding will retry the creation.
+          console.error("Error creating user document:", createError);
+        }
         setStatus("needs_onboarding");
       }
     });

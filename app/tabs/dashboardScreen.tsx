@@ -97,8 +97,8 @@ export default function decksScreen(): React.JSX.Element {
       // Get user progress and statistics from Cloud Function
       const [fetchedUserProgress, fetchedUserDecks, fetchedDailyUserStats] =
         await Promise.all([
-          cloudFunctions.getUserProgress(userId || ""),
-          cloudFunctions.getUserDecks(userId || ""),
+          cloudFunctions.getUserProgress(),
+          cloudFunctions.getUserDecks(),
           cloudFunctions.getDailyUserStats(),
         ]);
       setUserProgress(fetchedUserProgress);

@@ -57,29 +57,29 @@ export default function userProfileScreen(): React.JSX.Element {
 
       const [profileResult, heatmap] = await Promise.all([
         cloudFunctions.getPublicUserProfile(typedParams.userId),
-        cloudFunctions.getUserActivityHeatmap(typedParams.userId, weeks),
+        cloudFunctions.getUserActivityHeatmap(weeks, typedParams.userId),
       ]);
 
       setProfileData(profileResult.user);
       setIsFollowing(profileResult.isFollowing);
       setHeatmapData(heatmap.heatmapData);
 
-      // Fetch user's decks and filter to public only
+      // The server returns only this user's public decks (getUserDecks filters
+      // when the target is not the caller). This screen used to receive every
+      // deck, private ones included, and hide them with a local
+      // `isPublic !== false` filter - the data had already left the server.
       try {
         const decksResult = await cloudFunctions.getUserDecks(
           typedParams.userId
         );
-        const filtered = decksResult.decks
-          .filter((d: any) => d.isPublic !== false)
-          .slice(0, 6)
-          .map((deck: any) => ({
-            id: deck.id,
-            name: deck.title || "Untitled",
-            cards: deck.cardsNum || 0,
-          }));
-        setPublicDecks(filtered);
-      } catch {
-        // User decks may not be accessible
+        const publicDeckCards = decksResult.decks.slice(0, 6).map((deck) => ({
+          id: deck.id,
+          name: deck.title || "Untitled",
+          cards: deck.cardsNum || 0,
+        }));
+        setPublicDecks(publicDeckCards);
+      } catch (decksError) {
+        console.error("Could not load the user's public decks:", decksError);
       }
     } catch (error) {
       console.error("Error fetching public profile:", error);
