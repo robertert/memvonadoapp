@@ -4,7 +4,7 @@ import type {
   CardRepository,
   GetNewCardsOptions,
 } from "../interfaces/CardRepository";
-import { normalizeCardData } from "../../utils/cardUtils";
+import { normalizeCardData, parseNewUserCard } from "../../utils/cardUtils";
 
 const db = getFirestore();
 
@@ -107,7 +107,23 @@ export class FirestoreCardRepository implements CardRepository {
         !c.firstLearnReverse?.isNew
     );
 
-    return [...dueFirst, ...dueFSRS];
+    // Deduplicate, exactly as getDueCards does. The two rules overlap for every
+    // reverse side in its first-learn phase: initReverseFields seeds
+    // cardAlgoReverse.due to "now", and answering a reverse card advances only
+    // firstLearnReverse.due (see domain/cardScheduling.ts), so the seeded date
+    // is already in the past while the card is also a first-learn card. Without
+    // this the session served such a card twice and the on-screen counter
+    // double-counted it.
+    const dueSeen = new Set<string>();
+    const validatedCards: Card[] = [];
+    for (const card of [...dueFirst, ...dueFSRS]) {
+      if (!dueSeen.has(card.id)) {
+        dueSeen.add(card.id);
+        validatedCards.push(card);
+      }
+    }
+
+    return validatedCards;
   }
 
   /**
@@ -122,6 +138,9 @@ export class FirestoreCardRepository implements CardRepository {
     options: GetNewCardsOptions
   ): Promise<Card[]> {
     const { effectiveLimit, shuffleNewCards } = options;
+    // Firestore treats limit(0) as "no limit", which would return the whole
+    // deck instead of nothing. Callers asking for zero cards mean zero.
+    if (effectiveLimit <= 0) return [];
     const colRef = db.collection(`users/${userId}/decks/${deckId}/cards`);
 
     if (!shuffleNewCards) {
@@ -215,6 +234,11 @@ export class FirestoreCardRepository implements CardRepository {
       elapsed_days: 0,
       lapses: 0,
     };
+    // Note: cardAlgoReverse is seeded with due = now, which is already in the
+    // past by the next session. The forward side has no equivalent - a new card
+    // simply has no cardAlgo until it graduates - so the reverse branch is the
+    // one that can satisfy both of getDueReverseCards' rules at once. That
+    // method deduplicates for exactly this reason.
     for (const card of cards) {
       if (!card.cardAlgoReverse || !card.firstLearnReverse) {
         const cardRef = db.doc(`users/${userId}/decks/${deckId}/cards/${card.id}`);
@@ -329,7 +353,7 @@ export class FirestoreCardRepository implements CardRepository {
 
     for (const sourceDoc of sourceSnap.docs) {
       const src = sourceDoc.data() as Card;
-      const card = CardSchema.parse({
+      const card = parseNewUserCard({
         id: sourceDoc.id,
         cardData: normalizeCardData({
           front: src.cardData?.front || "",
@@ -338,7 +362,6 @@ export class FirestoreCardRepository implements CardRepository {
         tags: src.tags || [],
         createdAt: src.createdAt || new Date(),
         firstLearn: { isNew: true, due: new Date() },
-        randomSort: Math.random(),
       });
       currentBatch.set(userCardsRef.doc(sourceDoc.id), card, { merge: true });
       copiedIds.push(sourceDoc.id);
@@ -384,6 +407,11 @@ export class FirestoreCardRepository implements CardRepository {
         firstLearn: { isNew: true },
         firstLearnReverse: FieldValue.delete(),
         lastReviewDate: FieldValue.delete(),
+        // Re-rolled, not preserved. randomSort is assigned once at creation, so
+        // keeping it would replay the previous pass's order on a deck relearned
+        // with shuffling on. It also repairs a card stored without the field,
+        // which reset would otherwise return to the new pool still invisible.
+        randomSort: Math.random(),
       });
       count++;
       if (count >= CHUNK) {

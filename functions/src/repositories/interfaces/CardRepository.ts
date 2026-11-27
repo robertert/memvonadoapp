@@ -5,8 +5,17 @@ export interface GetNewCardsOptions {
   /** Maximum number of new cards to return */
   effectiveLimit: number;
   /**
-   * If true: fetch without ordering (limit only, random-ish Firestore behaviour).
    * If false: order by createdAt ASC so oldest cards come first.
+   * If true: pick a random seed and walk `randomSort` from there, wrapping
+   * around to zero to fill the limit.
+   *
+   * The shuffled branch makes `randomSort` load-bearing for visibility, not
+   * only for order: it filters on the field with an inequality, and Firestore
+   * skips documents that do not have it at all. A card stored without
+   * `randomSort` therefore never reaches a shuffled session, silently. Every
+   * write into a user's deck copy must set it - see parseNewUserCard in
+   * src/utils/cardUtils.ts - and existing data is repaired by
+   * scripts/backfill-random-sort.js.
    */
   shuffleNewCards: boolean;
 }

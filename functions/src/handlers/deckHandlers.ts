@@ -30,9 +30,10 @@ import {
   UpdateDeckResponseSchema,
 } from "../types/common";
 import { serializeTimestamps } from "../utils/serialization";
-import { normalizeCardData } from "../utils/cardUtils";
+import { normalizeCardData, parseNewUserCard } from "../utils/cardUtils";
 import { applySourceMetadata } from "../utils/deckMetadata";
 import { createDispatcher } from "../utils/dispatch";
+import { requireAuth } from "../utils/auth";
 import {
   CreateDeckWithCardsRequestSchema,
   GetDeckDetailsRequestSchema,
@@ -98,6 +99,7 @@ import { FirestoreStatsRepository } from "../repositories/firestore/FirestoreSta
 import { LearnService } from "../services/LearnService";
 import { DeckService } from "../services/DeckService";
 import { StatsService } from "../services/StatsService";
+import { statsForToday } from "../utils/dailyStats";
 
 const db = getFirestore();
 
@@ -169,6 +171,8 @@ export const createDeckWithCards = async (request: CallableRequest) => {
  * Get deck details only (without cards)
  */
 export const getDeckDetails = async (request: CallableRequest) => {
+  requireAuth(request);
+
   const validationResult = GetDeckDetailsRequestSchema.safeParse(
     request.data || {}
   );
@@ -208,6 +212,8 @@ export const getDeckDetails = async (request: CallableRequest) => {
  * Get cards for a deck with pagination
  */
 export const getDeckCards = async (request: CallableRequest) => {
+  requireAuth(request);
+
   const validationResult = GetDeckCardsRequestSchema.safeParse(
     request.data || {}
   );
@@ -240,6 +246,9 @@ export const getDeckCards = async (request: CallableRequest) => {
  * Get popular public decks
  */
 export const getPopularDecks = async (request: CallableRequest) => {
+  // Public deck data, but not anonymous: the app only reads it while signed in.
+  requireAuth(request);
+
   const validationResult = GetPopularDecksRequestSchema.safeParse(
     request.data || {}
   );
@@ -282,6 +291,8 @@ export const getPopularDecks = async (request: CallableRequest) => {
  * User-deck equivalents (operate on users/{userId}/decks/{deckId})
  */
 export const getUserDeckDetails = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const validationResult = GetUserDeckDetailsRequestSchema.safeParse(
     request.data || {}
   );
@@ -292,13 +303,6 @@ export const getUserDeckDetails = async (request: CallableRequest) => {
   }
 
   const { deckId } = validationResult.data;
-  const auth = request.auth;
-
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
-
-  const userId = auth.uid;
 
   if (!deckId || typeof deckId !== "string") {
     throw new HttpsError("invalid-argument", "deckId is required");
@@ -311,7 +315,21 @@ export const getUserDeckDetails = async (request: CallableRequest) => {
     }
     const srcDeck = await deckRepo.getSourceDeck(deckId);
     const deck = applySourceMetadata(userDeck, srcDeck);
-    return serializeTimestamps(GetUserDeckDetailsResponseSchema.parse({ deck, createdDeck: false }));
+
+    // Deck stats are only reset when a session starts, so a plain read can
+    // return yesterday's numbers. The deck screen renders them directly.
+    const staleBefore = await statsService.startOfUserDay(userId);
+    const withTodaysStats = {
+      ...deck,
+      dailyStats: statsForToday(deck.dailyStats, staleBefore),
+    };
+
+    return serializeTimestamps(
+      GetUserDeckDetailsResponseSchema.parse({
+        deck: withTodaysStats,
+        createdDeck: false,
+      })
+    );
   } catch (error) {
     logger.error("Error getting user deck details", error);
     handleZodError(error, "getUserDeckDetails");
@@ -323,6 +341,8 @@ export const getUserDeckDetails = async (request: CallableRequest) => {
 };
 
 export const getUserDeckCards = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const validationResult = GetUserDeckCardsRequestSchema.safeParse(
     request.data || {}
   );
@@ -333,13 +353,6 @@ export const getUserDeckCards = async (request: CallableRequest) => {
   }
 
   const { deckId, limit = 20, startAfter } = validationResult.data;
-  const auth = request.auth;
-
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
-
-  const userId = auth.uid;
 
   if (!deckId || typeof deckId !== "string") {
     throw new HttpsError("invalid-argument", "deckId is required");
@@ -380,6 +393,8 @@ async function getUserDueDeckCardsLocal(
 }
 
 export const getUserDueDeckCards = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const validationResult = GetUserDueDeckCardsRequestSchema.safeParse(
     request.data || {}
   );
@@ -390,13 +405,6 @@ export const getUserDueDeckCards = async (request: CallableRequest) => {
   }
 
   const { deckId } = validationResult.data;
-  const auth = request.auth;
-
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
-
-  const userId = auth.uid;
 
   if (!deckId || typeof deckId !== "string") {
     throw new HttpsError("invalid-argument", "deckId is required");
@@ -436,6 +444,8 @@ async function getUserNewDeckCardsLocal(
 }
 
 export const getDeckDailyStats = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const validationResult = GetDeckDailyStatsRequestSchema.safeParse(
     request.data || {}
   );
@@ -446,13 +456,6 @@ export const getDeckDailyStats = async (request: CallableRequest) => {
   }
 
   const { deckId } = validationResult.data;
-  const auth = request.auth;
-
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
-
-  const userId = auth.uid;
 
   try {
     const dailyStats = await statsService.getDeckDailyStatsToday(userId, deckId);
@@ -483,6 +486,8 @@ async function getUserData(userId: string): Promise<User | null> {
 }
 
 export const getUserNewDeckCards = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const validationResult = GetUserNewDeckCardsRequestSchema.safeParse(
     request.data || {}
   );
@@ -493,13 +498,6 @@ export const getUserNewDeckCards = async (request: CallableRequest) => {
   }
 
   const { deckId } = validationResult.data;
-  const auth = request.auth;
-
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
-
-  const userId = auth.uid;
 
   if (!deckId || typeof deckId !== "string") {
     throw new HttpsError("invalid-argument", "deckId is required");
@@ -521,17 +519,15 @@ export const getUserNewDeckCards = async (request: CallableRequest) => {
 };
 
 export const startLearningSession = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const parsed = StartLearningSessionRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", {
       issues: parsed.error.issues,
     });
   }
-  if (!request.auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
 
-  const userId = request.auth.uid;
   const { deckId } = parsed.data;
 
   try {
@@ -698,6 +694,8 @@ export const updateDeckSettings = async (request: CallableRequest) => {
  * Update user deck settings
  */
 export const updateUserDeckSettings = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const validationResult = UpdateUserDeckSettingsRequestSchema.safeParse(
     request.data || {}
   );
@@ -708,13 +706,6 @@ export const updateUserDeckSettings = async (request: CallableRequest) => {
   }
 
   const { deckId, settings } = validationResult.data;
-  const auth = request.auth;
-
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
-
-  const userId = auth.uid;
 
   if (!deckId || typeof deckId !== "string") {
     throw new HttpsError("invalid-argument", "deckId is required");
@@ -748,6 +739,8 @@ export const updateUserDeckSettings = async (request: CallableRequest) => {
  * Target: users/{userId}/decks/{deckId} + cards
  */
 export const startLearningDeck = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const validationResult = StartLearningDeckRequestSchema.safeParse(
     request.data || {}
   );
@@ -758,13 +751,6 @@ export const startLearningDeck = async (request: CallableRequest) => {
   }
 
   const { deckId } = validationResult.data;
-  const auth = request.auth;
-
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
-
-  const userId = auth.uid;
 
   if (!deckId || typeof deckId !== "string") {
     throw new HttpsError("invalid-argument", "deckId is required");
@@ -986,7 +972,6 @@ export const importAnkiDeck = async (request: CallableRequest) => {
       id: userDeckRef.id,
       cardsNum: cards.length,
       settings: {
-        zenMode: false,
         shuffleNewCards: false,
       } as DeckSettings,
       updatedAt: new Date(),
@@ -1033,14 +1018,13 @@ export const importAnkiDeck = async (request: CallableRequest) => {
       const validatedCardMain = CardSchema.parse(mainCard);
 
       currentBatch.set(cardRef, validatedCardMain);
-      const validatedCard = CardSchema.parse({
+      const validatedCard = parseNewUserCard({
         ...card,
         id: cardRef.id,
         cardData: normalizeCardData({
           front: card.cardData.front,
           back: card.cardData.back,
         }),
-        randomSort: Math.random(),
       });
       currentBatch.set(cardUserRef, validatedCard);
       userCardIds.push(cardRef.id);
@@ -1165,6 +1149,8 @@ export const toggleDeckLike = async (request: CallableRequest) => {
  * Check if user has liked a deck
  */
 export const checkIfLiked = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const validationResult = CheckIfLikedRequestSchema.safeParse(
     request.data || {}
   );
@@ -1175,13 +1161,6 @@ export const checkIfLiked = async (request: CallableRequest) => {
   }
 
   const { deckId } = validationResult.data;
-  const auth = request.auth;
-
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
-
-  const userId = auth.uid;
 
   try {
     const isLiked = await deckRepo.isLikedByUser(userId, deckId);
@@ -1391,6 +1370,8 @@ export const checkDuplicateCardFront = async (request: CallableRequest) => {
 };
 
 export const getSourceDeckCard = async (request: CallableRequest) => {
+  requireAuth(request);
+
   const parsed = GetSourceDeckCardRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", {

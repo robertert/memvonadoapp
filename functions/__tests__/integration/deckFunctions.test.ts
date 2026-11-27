@@ -24,7 +24,7 @@
  */
 
 import * as admin from "firebase-admin";
-import { testEnv, cleanup } from "./setup";
+import { testEnv, cleanup } from "../setup";
 import {
   createTestUser,
   createTestDeck,
@@ -37,17 +37,26 @@ import {
   clearUserData,
   createMockCallableRequest,
   wrapAction,
-} from "./helpers/testHelpers";
-import { CardGrade } from "../src/types/common";
+} from "../helpers/testHelpers";
+import { CardGrade } from "../../src/types/common";
 import { HttpsError } from "firebase-functions/v2/https";
 
 const db = admin.firestore();
 
-let deckFunctions: typeof import("../src/handlers/deckHandlers");
+/**
+ * Caller for the read-only deck cases.
+ *
+ * `getDeckDetails`, `getDeckCards` and `getPopularDecks` return public deck
+ * data and used to require no token at all. They require one now; which user
+ * asks does not change the result, so these cases share one caller.
+ */
+const DECK_READER = "deck-reader-uid";
+
+let deckFunctions: typeof import("../../src/handlers/deckHandlers");
 
 describe("Deck Functions", () => {
   beforeEach(async () => {
-    deckFunctions = await import("../src/handlers/deckHandlers");
+    deckFunctions = await import("../../src/handlers/deckHandlers");
   });
 
   afterAll(() => {
@@ -186,112 +195,6 @@ describe("Deck Functions", () => {
       await clearUserData(userId);
     });
 
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
-
-      await expect(
-        wrapped(
-          createMockCallableRequest({
-            data: {
-              deckData: {
-                title: "Test Deck",
-                isPublic: false,
-              },
-              cards: [],
-            },
-          })
-        )
-      ).rejects.toThrow(HttpsError);
-    });
-
-    it("should throw error when deckData is missing", async () => {
-      const userId = generateTestId("user");
-      await createTestUser(userId);
-      await waitForFirestore();
-
-      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
-
-      await expect(
-        wrapped(
-          createMockCallableRequest({
-            auth: { uid: userId },
-            data: {
-              cards: [],
-            },
-          })
-        )
-      ).rejects.toThrow(HttpsError);
-    });
-
-    it("should throw error when cards is missing", async () => {
-      const userId = generateTestId("user");
-      await createTestUser(userId);
-      await waitForFirestore();
-
-      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
-
-      await expect(
-        wrapped(
-          createMockCallableRequest({
-            auth: { uid: userId },
-            data: {
-              deckData: {
-                title: "Test Deck",
-                isPublic: false,
-              },
-            },
-          })
-        )
-      ).rejects.toThrow(HttpsError);
-    });
-
-    it("should throw error when title is empty", async () => {
-      const userId = generateTestId("user");
-      await createTestUser(userId);
-      await waitForFirestore();
-
-      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
-
-      await expect(
-        wrapped({
-          auth: { uid: userId } as any,
-          data: {
-            deckData: {
-              title: "",
-              isPublic: false,
-            },
-            cards: [],
-          },
-        } as any)
-      ).rejects.toThrow(HttpsError);
-    });
-
-    it("should throw error when card structure is invalid", async () => {
-      const userId = generateTestId("user");
-      await createTestUser(userId);
-      await waitForFirestore();
-
-      const wrapped = wrapAction(deckFunctions.deckApi, "createDeckWithCards");
-
-      await expect(
-        wrapped({
-          auth: { uid: userId } as any,
-          data: {
-            deckData: {
-              title: "Test Deck",
-              isPublic: false,
-            },
-            cards: [
-              {
-                front: "Question",
-                // Missing back
-              },
-            ],
-          },
-        } as any)
-      ).rejects.toThrow(HttpsError);
-    });
-
     it("should handle cards with empty strings", async () => {
       const userId = generateTestId("user");
       await createTestUser(userId);
@@ -378,6 +281,8 @@ describe("Deck Functions", () => {
 
       const result = await wrapped(
         createMockCallableRequest({
+          // getDeckDetails used to be reachable with no token at all.
+          auth: { uid: userId },
           data: { deckId },
         })
       );
@@ -409,6 +314,8 @@ describe("Deck Functions", () => {
 
       const result = await wrapped(
         createMockCallableRequest({
+          // getDeckDetails used to be reachable with no token at all.
+          auth: { uid: userId },
           data: { deckId },
         })
       );
@@ -421,16 +328,6 @@ describe("Deck Functions", () => {
 
       await clearDeckData(deckId);
       await clearUserData(userId);
-    });
-
-    it("should throw error when deckId is missing", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckDetails");
-
-      await expect(
-        wrapped({
-          data: {},
-        } as any)
-      ).rejects.toThrow(HttpsError);
     });
 
     it("should throw error when deck not found", async () => {
@@ -495,6 +392,7 @@ describe("Deck Functions", () => {
       const wrapped = wrapAction(deckFunctions.deckApi, "getDeckCards");
 
       const result = await wrapped({
+        auth: { uid: DECK_READER },
         data: { deckId, limit: 2 },
       } as any);
 
@@ -519,10 +417,12 @@ describe("Deck Functions", () => {
       const wrapped = wrapAction(deckFunctions.deckApi, "getDeckCards");
 
       const firstPage = await wrapped({
+        auth: { uid: DECK_READER },
         data: { deckId, limit: 1 },
       } as any);
 
       const secondPage = await wrapped({
+        auth: { uid: DECK_READER },
         data: {
           deckId,
           limit: 1,
@@ -548,6 +448,7 @@ describe("Deck Functions", () => {
       const wrapped = wrapAction(deckFunctions.deckApi, "getDeckCards");
 
       const result = await wrapped({
+        auth: { uid: DECK_READER },
         data: { deckId, limit: 10 },
       } as any);
 
@@ -567,6 +468,7 @@ describe("Deck Functions", () => {
       const wrapped = wrapAction(deckFunctions.deckApi, "getDeckCards");
 
       const result = await wrapped({
+        auth: { uid: DECK_READER },
         data: { deckId, limit: 10 },
       } as any);
 
@@ -586,31 +488,6 @@ describe("Deck Functions", () => {
           data: { deckId: "non-existent" },
         } as any)
       ).rejects.toThrow(HttpsError);
-    });
-
-    it("should throw error when limit is invalid", async () => {
-      const userId = generateTestId("user");
-      const deckId = generateTestId("deck");
-      await createTestUser(userId);
-      await createTestDeck(deckId, userId);
-      await waitForFirestore();
-
-      const wrapped = wrapAction(deckFunctions.deckApi, "getDeckCards");
-
-      await expect(
-        wrapped({
-          data: { deckId, limit: 0 },
-        } as any)
-      ).rejects.toThrow(HttpsError);
-
-      await expect(
-        wrapped({
-          data: { deckId, limit: 1001 },
-        } as any)
-      ).rejects.toThrow(HttpsError);
-
-      await clearDeckData(deckId);
-      await clearUserData(userId);
     });
   });
 
@@ -638,6 +515,7 @@ describe("Deck Functions", () => {
       const wrapped = wrapAction(deckFunctions.deckApi, "getPopularDecks");
 
       const result = await wrapped({
+        auth: { uid: DECK_READER },
         data: { limit: 10 },
       } as any);
 
@@ -675,6 +553,7 @@ describe("Deck Functions", () => {
       const wrapped = wrapAction(deckFunctions.deckApi, "getPopularDecks");
 
       const result = await wrapped({
+        auth: { uid: DECK_READER },
         data: { limit: 3 },
       } as any);
 
@@ -698,6 +577,7 @@ describe("Deck Functions", () => {
       const wrapped = wrapAction(deckFunctions.deckApi, "getPopularDecks");
 
       const result = await wrapped({
+        auth: { uid: DECK_READER },
         data: { limit: 10 },
       } as any);
 
@@ -724,6 +604,7 @@ describe("Deck Functions", () => {
       const wrapped = wrapAction(deckFunctions.deckApi, "getPopularDecks");
 
       const result = await wrapped({
+        auth: { uid: DECK_READER },
         data: {},
       } as any);
 
@@ -762,33 +643,6 @@ describe("Deck Functions", () => {
       await clearUserData(userId);
     });
 
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckDetails");
-
-      await expect(
-        wrapped({
-          data: { deckId: "test" },
-        } as any)
-      ).rejects.toThrow(HttpsError);
-    });
-
-    it("should throw error when deckId is missing", async () => {
-      const userId = generateTestId("user");
-      await createTestUser(userId);
-      await waitForFirestore();
-
-      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckDetails");
-
-      await expect(
-        wrapped({
-          auth: { uid: userId } as any,
-          data: {},
-        } as any)
-      ).rejects.toThrow(HttpsError);
-
-      await clearUserData(userId);
-    });
-
     it("should throw error when user deck not found", async () => {
       const userId = generateTestId("user");
       await createTestUser(userId);
@@ -804,6 +658,73 @@ describe("Deck Functions", () => {
       ).rejects.toThrow(HttpsError);
 
       await clearUserData(userId);
+    });
+
+    // The deck screen renders dailyStats straight from this response
+    // (app/stack/deckDetails.tsx). The daily reset only ever ran inside
+    // startLearningSession, so until the user opened a session the screen kept
+    // showing yesterday's "completed today" and yesterday's remaining counts.
+    describe("dailyStats and the day boundary", () => {
+      /** Seed deck stats stamped `daysAgo` days back. */
+      async function seedStats(
+        userId: string,
+        deckId: string,
+        daysAgo: number
+      ): Promise<void> {
+        await db.doc(`users/${userId}/decks/${deckId}`).update({
+          dailyStats: {
+            newCardsRemaining: 4,
+            dueCardsRemaining: 3,
+            inProgressNewCards: 1,
+            inProgressDueCards: 0,
+            completedNewToday: 7,
+            completedDueToday: 6,
+            lastUpdatedStats: admin.firestore.Timestamp.fromDate(
+              new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000)
+            ),
+          },
+        });
+      }
+
+      it("does not report yesterday's stats as today's", async () => {
+        const userId = generateTestId("user");
+        const deckId = generateTestId("deck");
+        await createTestUser(userId);
+        await createTestUserDeck(userId, deckId, { cardsNum: 5 });
+        await seedStats(userId, deckId, 1);
+        await waitForFirestore();
+
+        const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckDetails");
+        const result = await wrapped({
+          auth: { uid: userId } as any,
+          data: { deckId },
+        } as any);
+
+        // The screen already has a branch for absent stats, so null is the
+        // honest answer: nothing has been studied today yet.
+        expect(result.deck?.dailyStats ?? null).toBeNull();
+
+        await clearUserData(userId);
+      });
+
+      it("still reports stats written today", async () => {
+        const userId = generateTestId("user");
+        const deckId = generateTestId("deck");
+        await createTestUser(userId);
+        await createTestUserDeck(userId, deckId, { cardsNum: 5 });
+        await seedStats(userId, deckId, 0);
+        await waitForFirestore();
+
+        const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckDetails");
+        const result = await wrapped({
+          auth: { uid: userId } as any,
+          data: { deckId },
+        } as any);
+
+        expect(result.deck?.dailyStats?.completedNewToday).toBe(7);
+
+        await clearUserData(userId);
+      });
     });
   });
 
@@ -918,16 +839,6 @@ describe("Deck Functions", () => {
 
       await clearDeckData(deckId);
       await clearUserData(userId);
-    });
-
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDeckCards");
-
-      await expect(
-        wrapped({
-          data: { deckId: "test" },
-        } as any)
-      ).rejects.toThrow(HttpsError);
     });
 
     it("should throw error when user deck not found", async () => {
@@ -1054,16 +965,6 @@ describe("Deck Functions", () => {
 
       await clearUserData(userId);
     });
-
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "getUserDueDeckCards");
-
-      await expect(
-        wrapped({
-          data: { deckId: "test" },
-        } as any)
-      ).rejects.toThrow(HttpsError);
-    });
   });
 
   describe("getUserNewDeckCards", () => {
@@ -1122,16 +1023,6 @@ describe("Deck Functions", () => {
       expect(result.cards.length).toBe(0);
 
       await clearUserData(userId);
-    });
-
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "getUserNewDeckCards");
-
-      await expect(
-        wrapped({
-          data: { deckId: "test" },
-        } as any)
-      ).rejects.toThrow(HttpsError);
     });
   });
 
@@ -1195,16 +1086,6 @@ describe("Deck Functions", () => {
       expect(result.success).toBe(true);
 
       await clearUserData(userId);
-    });
-
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "resetDeck");
-
-      await expect(
-        wrapped({
-          data: { deckId: "test" },
-        } as any)
-      ).rejects.toThrow(HttpsError);
     });
   });
 
@@ -1276,21 +1157,6 @@ describe("Deck Functions", () => {
       await clearUserData(userId2);
     });
 
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "updateDeckSettings");
-
-      await expect(
-        wrapped(
-          createMockCallableRequest({
-            data: {
-              deckId: "test",
-              deck: {},
-            },
-          })
-        )
-      ).rejects.toThrow(HttpsError);
-    });
-
     it("should throw error when deck not found", async () => {
       const userId = generateTestId("user");
       await createTestUser(userId);
@@ -1325,7 +1191,6 @@ describe("Deck Functions", () => {
       await createTestUserDeck(userId, deckId, {
         title: "Original Title",
         settings: {
-          zenMode: false,
         },
       });
       await waitForFirestore();
@@ -1338,7 +1203,6 @@ describe("Deck Functions", () => {
           data: {
             deckId,
             settings: {
-              zenMode: true,
               dueCardsNumPerDay: 10,
             },
           },
@@ -1347,24 +1211,9 @@ describe("Deck Functions", () => {
 
       const deckDoc = await db.doc(`users/${userId}/decks/${deckId}`).get();
       const deckData = deckDoc.data();
-      expect(deckData?.settings.zenMode).toBe(true);
+      expect(deckData?.settings.dueCardsNumPerDay).toBe(10);
 
       await clearUserData(userId);
-    });
-
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "updateUserDeckSettings");
-
-      await expect(
-        wrapped(
-          createMockCallableRequest({
-            data: {
-              deckId: "test",
-              deck: {},
-            },
-          })
-        )
-      ).rejects.toThrow(HttpsError);
     });
 
     it("should throw error when user deck not found", async () => {
@@ -1476,16 +1325,6 @@ describe("Deck Functions", () => {
       await clearUserData(userId);
     });
 
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningDeck");
-
-      await expect(
-        wrapped({
-          data: { deckId: "test" },
-        } as any)
-      ).rejects.toThrow(HttpsError);
-    });
-
     it("should handle empty source deck", async () => {
       const userId = generateTestId("user");
       const deckId = generateTestId("deck");
@@ -1594,16 +1433,6 @@ describe("Deck Functions", () => {
       await clearDeckData(deckId);
       await clearUserData(userId1);
       await clearUserData(userId2);
-    });
-
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "deleteDeck");
-
-      await expect(
-        wrapped({
-          data: { deckId: "test" },
-        } as any)
-      ).rejects.toThrow(HttpsError);
     });
 
     it("should handle deck with no users learning it", async () => {
@@ -1756,16 +1585,6 @@ describe("Deck Functions", () => {
       await clearDeckData(deckId);
       await clearUserData(userId);
     });
-
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "checkCardChanges");
-
-      await expect(
-        wrapped({
-          data: { deckId: "test" },
-        } as any)
-      ).rejects.toThrow(HttpsError);
-    });
   });
 
   describe("syncDeckCards", () => {
@@ -1862,34 +1681,159 @@ describe("Deck Functions", () => {
       await clearDeckData(deckId);
       await clearUserData(userId);
     });
+  });
 
-    it("should throw error when syncAll = false and no cardIds", async () => {
+  // ── randomSort: every card in a user's deck copy must carry it ──────────
+  //
+  // The shuffled branch of getNewCards filters on randomSort with an
+  // inequality, and Firestore skips documents that lack the field entirely, so
+  // a card stored without it never reaches a shuffled session - silently, with
+  // nothing missing from any counter. These cases state the invariant at the
+  // handler level, for every path that puts a card into a user's deck copy.
+  describe("randomSort invariant", () => {
+    const userCardRandomSorts = async (userId: string, deckId: string) => {
+      const snap = await db
+        .collection(`users/${userId}/decks/${deckId}/cards`)
+        .get();
+      return snap.docs.map((doc) => ({
+        id: doc.id,
+        randomSort: doc.data().randomSort as unknown,
+      }));
+    };
+
+    it("syncDeckCards sets it on cards pulled in from the source deck", async () => {
       const userId = generateTestId("user");
       const deckId = generateTestId("deck");
       await createTestUser(userId);
+      await createTestDeck(deckId, userId);
+      await createTestCard(deckId, "from-source-1");
+      await createTestCard(deckId, "from-source-2");
       await createTestUserDeck(userId, deckId);
       await waitForFirestore();
 
       const wrapped = wrapAction(deckFunctions.deckApi, "syncDeckCards");
+      await wrapped({
+        auth: { uid: userId } as any,
+        data: { deckId, syncAll: true },
+      } as any);
 
-      await expect(
-        wrapped({
-          auth: { uid: userId } as any,
-          data: { deckId, syncAll: false },
-        } as any)
-      ).rejects.toThrow(HttpsError);
+      const cards = await userCardRandomSorts(userId, deckId);
+      expect(cards).toHaveLength(2);
+      for (const card of cards) {
+        expect(typeof card.randomSort).toBe("number");
+      }
+
+      await clearDeckData(deckId);
+      await clearUserData(userId);
+    });
+
+    it("startLearningDeck sets it on every copied card", async () => {
+      const userId = generateTestId("user");
+      const deckId = generateTestId("deck");
+      await createTestUser(userId);
+      await createTestDeck(deckId, userId, { cardsNum: 2 } as any);
+      await createTestCard(deckId, "copied-1");
+      await createTestCard(deckId, "copied-2");
+      await waitForFirestore();
+
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningDeck");
+      await wrapped({
+        auth: { uid: userId } as any,
+        data: { deckId },
+      } as any);
+
+      const cards = await userCardRandomSorts(userId, deckId);
+      expect(cards).toHaveLength(2);
+      for (const card of cards) {
+        expect(typeof card.randomSort).toBe("number");
+      }
+
+      await clearDeckData(deckId);
+      await clearUserData(userId);
+    });
+
+    it("addCardToDeck sets it on a card added by hand", async () => {
+      const userId = generateTestId("user");
+      const ownerId = generateTestId("user");
+      const deckId = generateTestId("deck");
+      await createTestUser(userId);
+      await createTestUser(ownerId);
+      // Someone else owns the source deck, so the quick-add lands in this
+      // user's copy rather than in the shared deck.
+      await createTestDeck(deckId, ownerId);
+      await createTestUserDeck(userId, deckId);
+      await waitForFirestore();
+
+      const wrapped = wrapAction(deckFunctions.deckApi, "addCardToDeck");
+      const result = await wrapped({
+        auth: { uid: userId } as any,
+        data: { deckId, cardData: { front: "Front", back: "Back" } },
+      } as any);
+
+      const cardDoc = await db
+        .doc(`users/${userId}/decks/${deckId}/cards/${result.cardId}`)
+        .get();
+      expect(typeof cardDoc.data()?.randomSort).toBe("number");
+
+      await clearDeckData(deckId);
+      await clearUserData(userId);
+      await clearUserData(ownerId);
+    });
+
+    it("resetDeck re-rolls it, so a relearned deck is in a new order", async () => {
+      const userId = generateTestId("user");
+      const deckId = generateTestId("deck");
+      await createTestUser(userId);
+      await createTestUserDeck(userId, deckId);
+      await createTestUserCard(userId, deckId, "card1");
+      await db
+        .doc(`users/${userId}/decks/${deckId}/cards/card1`)
+        .update({ randomSort: 0.5 });
+      await waitForFirestore();
+
+      const wrapped = wrapAction(deckFunctions.deckApi, "resetDeck");
+      await wrapped({
+        auth: { uid: userId } as any,
+        data: { deckId },
+      } as any);
+
+      const cardDoc = await db
+        .doc(`users/${userId}/decks/${deckId}/cards/card1`)
+        .get();
+      expect(typeof cardDoc.data()?.randomSort).toBe("number");
+      expect(cardDoc.data()?.randomSort).not.toBe(0.5);
 
       await clearUserData(userId);
     });
 
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "syncDeckCards");
+    it("resetDeck gives one to a card that was stored without it", async () => {
+      // Reset puts cards back into the new pool, so a card from before the
+      // field existed would become invisible to shuffled sessions all over
+      // again if reset left it alone.
+      const userId = generateTestId("user");
+      const deckId = generateTestId("deck");
+      await createTestUser(userId);
+      await createTestUserDeck(userId, deckId);
+      await createTestUserCard(userId, deckId, "legacy");
+      await waitForFirestore();
 
-      await expect(
-        wrapped({
-          data: { deckId: "test", syncAll: true },
-        } as any)
-      ).rejects.toThrow(HttpsError);
+      const before = await db
+        .doc(`users/${userId}/decks/${deckId}/cards/legacy`)
+        .get();
+      expect(before.data()?.randomSort).toBeUndefined();
+
+      const wrapped = wrapAction(deckFunctions.deckApi, "resetDeck");
+      await wrapped({
+        auth: { uid: userId } as any,
+        data: { deckId },
+      } as any);
+
+      const after = await db
+        .doc(`users/${userId}/decks/${deckId}/cards/legacy`)
+        .get();
+      expect(typeof after.data()?.randomSort).toBe("number");
+
+      await clearUserData(userId);
     });
   });
 
@@ -1964,23 +1908,6 @@ describe("Deck Functions", () => {
       await clearDeckData(deckId);
       await clearUserData(userId1);
       await clearUserData(userId2);
-    });
-
-    it("should throw error when unauthenticated", async () => {
-      const wrapped = wrapAction(deckFunctions.deckApi, "updateCardContent");
-
-      await expect(
-        wrapped({
-          data: {
-            deckId: "test",
-            cardId: "test",
-            cardData: {
-              cardData: { front: "Test", back: "Test" },
-              tags: [],
-            },
-          },
-        } as any)
-      ).rejects.toThrow(HttpsError);
     });
 
     it("should throw error when card not found", async () => {

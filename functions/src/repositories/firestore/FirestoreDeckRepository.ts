@@ -7,7 +7,7 @@ import {
   type StoredDeckLearningData,
 } from "memvocado-types";
 import type { DeckRepository } from "../interfaces/DeckRepository";
-import { normalizeCardData } from "../../utils/cardUtils";
+import { normalizeCardData, parseNewUserCard } from "../../utils/cardUtils";
 
 const db = getFirestore();
 
@@ -339,13 +339,12 @@ export class FirestoreDeckRepository implements DeckRepository {
     const deckRef = db.doc(`users/${userId}/decks/${deckId}`);
     const cardRef = deckRef.collection("cards").doc();
     const now = new Date();
-    const card = CardSchema.parse({
+    const card = parseNewUserCard({
       id: cardRef.id,
       cardData: normalizeCardData({ front: cardData.front, back: cardData.back || "" }),
       tags: tags || [],
       createdAt: now,
       firstLearn: { isNew: true },
-      randomSort: Math.random(),
     });
     const batch = db.batch();
     batch.set(cardRef, card);

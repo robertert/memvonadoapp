@@ -32,6 +32,7 @@ import type {
   AvocadoUserData,
 } from "../../../src/repositories/interfaces/AvocadoRepository";
 import type { UsageRepository } from "../../../src/repositories/interfaces/UsageRepository";
+import { normalizeCardData } from "../../../src/utils/cardUtils";
 import type { SeasonRepository } from "../../../src/repositories/interfaces/SeasonRepository";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -79,22 +80,62 @@ export class InMemoryCardRepository implements CardRepository {
     cardIds: string[]
   ): Promise<Card[]> {
     const cards = this.cards.get(`${userId}/${deckId}`) ?? [];
-    const ids = new Set(cardIds);
-    return cards.filter((c) => ids.has(c.id));
+    const byId = new Map(cards.map((c) => [c.id, c]));
+    // Request order, not storage order - the interface promises the former and
+    // the session builder relies on it.
+    return cardIds.flatMap((id) => (byId.has(id) ? [byId.get(id) as Card] : []));
   }
 
-  async bulkFlipCards(_userId: string, _deckId: string): Promise<void> {
-    // no-op: not exercised by the services under unit test
+  async bulkFlipCards(userId: string, deckId: string): Promise<void> {
+    const key = `${userId}/${deckId}`;
+    const cards = this.cards.get(key) ?? [];
+    this.cards.set(
+      key,
+      cards.map((c) => ({
+        ...c,
+        cardData: {
+          ...c.cardData,
+          ...normalizeCardData({ front: c.cardData.back, back: c.cardData.front }),
+        },
+      }))
+    );
   }
 
+  /**
+   * Mirrors the two branches of the Firestore implementation, including the
+   * sharp edge: the shuffled branch filters on `randomSort` with an inequality,
+   * and Firestore skips documents that do not have the field, so a card stored
+   * without it is invisible there. This fake used to ignore `shuffleNewCards`
+   * altogether and return such a card, which is how a creation path that
+   * omitted the field stayed green in every service test.
+   */
   async getNewCards(
     userId: string,
     deckId: string,
     options: GetNewCardsOptions
   ): Promise<Card[]> {
-    const { effectiveLimit } = options;
-    const cards = this.cards.get(`${userId}/${deckId}`) ?? [];
-    return cards.filter((c) => c.firstLearn.isNew).slice(0, effectiveLimit);
+    const { effectiveLimit, shuffleNewCards } = options;
+    if (effectiveLimit <= 0) return [];
+
+    const cards = (this.cards.get(`${userId}/${deckId}`) ?? []).filter(
+      (c) => c.firstLearn.isNew
+    );
+
+    if (!shuffleNewCards) {
+      return [...cards]
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .slice(0, effectiveLimit);
+    }
+
+    const sortable = cards
+      .filter((c) => typeof c.randomSort === "number")
+      .sort((a, b) => (a.randomSort as number) - (b.randomSort as number));
+
+    // Seed, then wrap around to zero, as the two Firestore queries do.
+    const seed = Math.random();
+    const from = sortable.filter((c) => (c.randomSort as number) >= seed);
+    const wrapped = sortable.filter((c) => (c.randomSort as number) < seed);
+    return [...from, ...wrapped].slice(0, effectiveLimit);
   }
 
   async getDueCards(userId: string, deckId: string): Promise<Card[]> {
@@ -164,7 +205,19 @@ export class InMemoryCardRepository implements CardRepository {
     }
   }
 
-  async setCard(_userId: string, _deckId: string, _card: Card): Promise<void> {}
+  async setCard(userId: string, deckId: string, card: Card): Promise<void> {
+    const key = `${userId}/${deckId}`;
+    const cards = this.cards.get(key) ?? [];
+    const idx = cards.findIndex((c) => c.id === card.id);
+    if (idx === -1) {
+      cards.push(card);
+    } else {
+      // Firestore writes with { merge: true }: existing fields survive unless
+      // the incoming card overwrites them.
+      cards[idx] = { ...cards[idx], ...card };
+    }
+    this.cards.set(key, cards);
+  }
 
   async getCard(
     userId: string,
@@ -218,11 +271,22 @@ export class InMemoryCardRepository implements CardRepository {
   ): Promise<void> {}
 
   async updateUserCardIfExists(
-    _userId: string,
-    _deckId: string,
-    _cardId: string,
-    _data: { cardData: { front: string; back: string }; tags: string[] }
-  ): Promise<void> {}
+    userId: string,
+    deckId: string,
+    cardId: string,
+    data: { cardData: { front: string; back: string }; tags: string[] }
+  ): Promise<void> {
+    const key = `${userId}/${deckId}`;
+    const cards = this.cards.get(key) ?? [];
+    const idx = cards.findIndex((c) => c.id === cardId);
+    if (idx === -1) return; // silent no-op, same as the Firestore implementation
+    cards[idx] = {
+      ...cards[idx],
+      cardData: normalizeCardData(data.cardData),
+      tags: data.tags,
+    };
+    this.cards.set(key, cards);
+  }
 
   async getSourceDeckCardsPaginated(
     _deckId: string,
@@ -267,6 +331,11 @@ export class InMemoryDeckRepository implements DeckRepository {
 
   seedLearnerIds(deckId: string, ids: string[]): void {
     this.learnerIds.set(deckId, ids);
+  }
+
+  /** Whether the user's deck document exists (see InMemoryStatsRepository). */
+  hasUserDeck(userId: string, deckId: string): boolean {
+    return this.userDecks.has(`${userId}/${deckId}`);
   }
 
   async getUserDeck(userId: string, deckId: string): Promise<StoredDeckLearningData | null> {
@@ -596,9 +665,41 @@ export class InMemoryUserRepository implements UserRepository {
 
 export class InMemoryStatsRepository implements StatsRepository {
   private stats = new Map<string, DailyStats>();
+  /** Decks known to exist. Firestore's update() fails without the document. */
+  private decks = new Set<string>();
+  /**
+   * In Firestore the deck stats live on the very document the deck repository
+   * owns (users/{uid}/decks/{deckId}). Wiring the two fakes together keeps that
+   * single-document reality visible: a deck seeded through the deck repository
+   * is a deck this repository can write stats to.
+   */
+  constructor(private readonly deckRepo?: InMemoryDeckRepository) {}
+  /** User-level aggregate that updateDailyStats maintains alongside the deck. */
+  private userStats = new Map<
+    string,
+    { completedNewToday: number; completedDueToday: number }
+  >();
 
   seed(userId: string, deckId: string, stats: DailyStats): void {
+    this.decks.add(`${userId}/${deckId}`);
     this.stats.set(`${userId}/${deckId}`, stats);
+  }
+
+  /** Register a deck document without giving it stats yet. */
+  seedDeck(userId: string, deckId: string): void {
+    this.decks.add(`${userId}/${deckId}`);
+  }
+
+  /** Read back the aggregate the real repository keeps on the user document. */
+  getUserAggregate(
+    userId: string
+  ): { completedNewToday: number; completedDueToday: number } {
+    return (
+      this.userStats.get(userId) ?? {
+        completedNewToday: 0,
+        completedDueToday: 0,
+      }
+    );
   }
 
   async getDeckDailyStats(
@@ -613,6 +714,7 @@ export class InMemoryStatsRepository implements StatsRepository {
     deckId: string,
     stats: DailyStats
   ): Promise<void> {
+    this.assertDeckExists(userId, deckId);
     this.stats.set(`${userId}/${deckId}`, stats);
   }
 
@@ -620,9 +722,47 @@ export class InMemoryStatsRepository implements StatsRepository {
     userId: string,
     deckId: string,
     newStats: DailyStats,
-    _previousDeckStats: DailyStats | null
+    options: { staleBefore: Date }
   ): Promise<void> {
-    this.stats.set(`${userId}/${deckId}`, newStats);
+    this.assertDeckExists(userId, deckId);
+
+    // Mirrors FirestoreStatsRepository: the baseline comes from what is stored,
+    // not from the caller, the deck doc gets a fresh timestamp, and the user
+    // aggregate moves by the delta rather than the absolute count.
+    const stored = this.stats.get(`${userId}/${deckId}`) ?? null;
+    const storedNew = stored?.completedNewToday ?? 0;
+    const storedDue = stored?.completedDueToday ?? 0;
+
+    const newDiff = newStats.completedNewToday - storedNew;
+    const dueDiff = newStats.completedDueToday - storedDue;
+
+    const isStale =
+      stored?.lastUpdatedStats != null &&
+      stored.lastUpdatedStats.getTime() < options.staleBefore.getTime();
+
+    this.stats.set(`${userId}/${deckId}`, {
+      ...newStats,
+      completedNewToday: isStale ? newDiff : newStats.completedNewToday,
+      completedDueToday: isStale ? dueDiff : newStats.completedDueToday,
+      lastUpdatedStats: new Date(),
+    });
+
+    const aggregate = this.getUserAggregate(userId);
+    this.userStats.set(userId, {
+      completedNewToday: aggregate.completedNewToday + newDiff,
+      completedDueToday: aggregate.completedDueToday + dueDiff,
+    });
+  }
+
+  private assertDeckExists(userId: string, deckId: string): void {
+    if (this.deckRepo?.hasUserDeck(userId, deckId)) return;
+    if (!this.decks.has(`${userId}/${deckId}`)) {
+      // Firestore rejects update() on a missing document; surface the same
+      // failure so unit tests cannot rely on a write that would not happen.
+      throw new Error(
+        `not-found: no deck document users/${userId}/decks/${deckId}`
+      );
+    }
   }
 }
 
@@ -813,6 +953,13 @@ export class InMemoryNotificationRepository implements NotificationRepository {
   async getUnread(userId: string, limit = 50): Promise<Notification[]> {
     return (this.notifications.get(userId) ?? [])
       .filter((n) => !n.read)
+      // Firestore orders by createdAt desc; insertion order would put the
+      // oldest alert at the top of the client's list.
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt as unknown as string).getTime() -
+          new Date(a.createdAt as unknown as string).getTime()
+      )
       .slice(0, limit);
   }
 
@@ -836,13 +983,19 @@ export class InMemoryNotificationRepository implements NotificationRepository {
 
   async markRead(userId: string, notifId: string): Promise<void> {
     this.markReadCallCount++;
-    const notifications = this.notifications.get(userId);
-    if (notifications) {
-      const updated = notifications.map((n) =>
-        n.id === notifId ? { ...n, read: true, readAt: new Date() } : n
-      );
-      this.notifications.set(userId, updated);
+    const notifications = this.notifications.get(userId) ?? [];
+    if (!notifications.some((n) => n.id === notifId)) {
+      // Matches Firestore: the handler maps this onto a not-found HttpsError.
+      throw Object.assign(new Error("Notification not found"), {
+        code: "not-found",
+      });
     }
+    this.notifications.set(
+      userId,
+      notifications.map((n) =>
+        n.id === notifId ? { ...n, read: true, readAt: new Date() } : n
+      )
+    );
   }
 }
 

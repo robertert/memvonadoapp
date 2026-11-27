@@ -10,9 +10,10 @@
  */
 
 import * as admin from "firebase-admin";
-import { testEnv, cleanup } from "./setup";
+import { testEnv, cleanup } from "../setup";
 import {
   createTestUser,
+  createTestCard,
   createTestUserDeck,
   waitForFirestore,
   clearUserData,
@@ -21,27 +22,28 @@ import {
   generateTestId,
   createMockCallableRequest,
   wrapAction,
-} from "./helpers/testHelpers";
+} from "../helpers/testHelpers";
 import {
   setupStudyScenario,
   createFirestoreCard,
+  makeCardAlgo,
   makeDueCard,
   makeNewCard,
   makeGraduatedCard,
-} from "./helpers/cardFactory";
+} from "../helpers/cardFactory";
 import {
   assertDailyStatsNonNegative,
   assertDailyStatsRespectLimit,
   assertNoDuplicateSessionItems,
-} from "./helpers/learningInvariants";
+} from "../helpers/learningInvariants";
 
 const db = admin.firestore();
 
-let deckFunctions: typeof import("../src/handlers/deckHandlers");
+let deckFunctions: typeof import("../../src/handlers/deckHandlers");
 
 describe("startLearningSession", () => {
   beforeEach(async () => {
-    deckFunctions = await import("../src/handlers/deckHandlers");
+    deckFunctions = await import("../../src/handlers/deckHandlers");
   });
 
   afterAll(() => {
@@ -225,7 +227,7 @@ describe("startLearningSession", () => {
     it("returns 0 new cards when completedNewToday >= limit", async () => {
       await createTestUser(userId);
       await createTestUserDeck(userId, deckId, {
-        settings: { newCardsNumPerDay: 5, zenMode: false, shuffleNewCards: false },
+        settings: { newCardsNumPerDay: 5, shuffleNewCards: false },
         cardsNum: 10,
       });
 
@@ -261,7 +263,7 @@ describe("startLearningSession", () => {
     it("still returns due cards even when new card limit is exhausted", async () => {
       await createTestUser(userId);
       await createTestUserDeck(userId, deckId, {
-        settings: { newCardsNumPerDay: 5, zenMode: false, shuffleNewCards: false },
+        settings: { newCardsNumPerDay: 5, shuffleNewCards: false },
         cardsNum: 10,
       });
 
@@ -450,7 +452,7 @@ describe("startLearningSession", () => {
 
       await createTestUser(userId, { settings: { timeZone: "Asia/Tokyo" } });
       await createTestUserDeck(userId, deckId, {
-        settings: { newCardsNumPerDay: 3, zenMode: false, shuffleNewCards: false },
+        settings: { newCardsNumPerDay: 3, shuffleNewCards: false },
         cardsNum: 3,
       });
       for (let i = 0; i < 3; i++) {
@@ -515,6 +517,81 @@ describe("startLearningSession", () => {
       expect(directions).toContain("reverse");
     });
 
+    // assertNoDuplicateSessionItems is asserted a dozen times elsewhere in this
+    // file, but never here and never after a reverse side has been answered
+    // once - which is the only shape that triggers the duplicate. A reverse
+    // card in its first-learn phase satisfies both of getDueReverseCards'
+    // rules at the same time: initReverseFields seeds cardAlgoReverse.due to
+    // "now" and answering a reverse card advances only firstLearnReverse.due,
+    // so the seeded date is already in the past.
+    it("serves a half-learned reverse side only once", async () => {
+      await setupStudyScenario({
+        userId,
+        deckId,
+        newCards: 0,
+        bidirectional: true,
+      });
+      await createFirestoreCard(userId, deckId, {
+        ...makeDueCard("half-learned"),
+        firstLearnReverse: {
+          isNew: false,
+          isFirst: true,
+          due: new Date(Date.now() + 10 * 60 * 1000),
+        },
+        cardAlgoReverse: makeCardAlgo({
+          due: new Date(Date.now() - 60 * 60 * 1000),
+        }),
+      });
+      await waitForFirestore();
+
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
+      const result = await wrapped(
+        createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
+      );
+
+      assertNoDuplicateSessionItems(result.items);
+      const reverseItems = result.items.filter(
+        (i: any) => i.card.id === "half-learned" && i.direction === "reverse"
+      );
+      expect(reverseItems).toHaveLength(1);
+    });
+
+    it("keeps the counters in step with a half-learned reverse side", async () => {
+      await setupStudyScenario({
+        userId,
+        deckId,
+        newCards: 0,
+        bidirectional: true,
+      });
+      await createFirestoreCard(userId, deckId, {
+        ...makeDueCard("half-learned"),
+        firstLearnReverse: {
+          isNew: false,
+          isFirst: true,
+          due: new Date(Date.now() + 10 * 60 * 1000),
+        },
+        cardAlgoReverse: makeCardAlgo({
+          due: new Date(Date.now() - 60 * 60 * 1000),
+        }),
+      });
+      await waitForFirestore();
+
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
+      const result = await wrapped(
+        createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
+      );
+
+      // A duplicated item inflates the on-screen "X / Y" denominator too.
+      const s = result.dailyStats;
+      expect(
+        s.newCardsRemaining +
+          s.dueCardsRemaining +
+          s.inProgressNewCards +
+          s.inProgressDueCards
+      ).toBe(result.items.length);
+      expect(result.items).toHaveLength(2);
+    });
+
     it("interleaves forward and reverse items", async () => {
       await setupStudyScenario({
         userId,
@@ -538,7 +615,7 @@ describe("startLearningSession", () => {
     it("lazy-inits cardAlgoReverse and firstLearnReverse for new cards missing them", async () => {
       await createTestUser(userId);
       await createTestUserDeck(userId, deckId, {
-        settings: { bidirectional: true, zenMode: false, shuffleNewCards: false },
+        settings: { bidirectional: true, shuffleNewCards: false },
       });
 
       // Card WITHOUT reverse fields
@@ -606,6 +683,53 @@ describe("startLearningSession", () => {
   // ---------------------------------------------------------------------------
   // Edge cases
   // ---------------------------------------------------------------------------
+
+  // ---------------------------------------------------------------------------
+  // Shuffled new cards
+  // ---------------------------------------------------------------------------
+  //
+  // With "Mieszaj nowe karty" on, getNewCards walks the `randomSort` field, and
+  // Firestore skips documents that do not have it. So a card created by a path
+  // that forgets to set it is not merely unshuffled - it never reaches a
+  // session at all, and nothing says so.
+
+  describe("shuffled new cards", () => {
+    it("serves cards that arrived through a deck sync", async () => {
+      const userId = generateTestId("user");
+      const deckId = generateTestId("deck");
+
+      await createTestUser(userId);
+      await createTestUserDeck(userId, deckId, {
+        settings: { shuffleNewCards: true },
+      });
+      await createTestCard(deckId, "src-1");
+      await createTestCard(deckId, "src-2");
+      await waitForFirestore();
+
+      const sync = wrapAction(deckFunctions.deckApi, "syncDeckCards");
+      await sync(
+        createMockCallableRequest({
+          auth: { uid: userId },
+          data: { deckId, syncAll: true },
+        })
+      );
+      await waitForFirestore();
+
+      const wrapped = wrapAction(deckFunctions.deckApi, "startLearningSession");
+      const result = await wrapped(
+        createMockCallableRequest({ auth: { uid: userId }, data: { deckId } })
+      );
+
+      assertNoDuplicateSessionItems(result.items);
+      expect(result.items.map((i: any) => i.card.id).sort()).toEqual([
+        "src-1",
+        "src-2",
+      ]);
+
+      await clearUserData(userId);
+      await clearDeckData(deckId);
+    });
+  });
 
   describe("edge cases", () => {
     it("auto-copies deck on first access when user deck does not exist", async () => {

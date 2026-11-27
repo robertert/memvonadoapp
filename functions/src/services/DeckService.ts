@@ -1,7 +1,6 @@
 import {
   StoredDeckLearningDataSchema,
   DeckSchema,
-  CardSchema,
   CardCoreUpdateSchema,
   CardGrade,
   type Deck,
@@ -12,7 +11,7 @@ import {
 import type { CardRepository } from "../repositories/interfaces/CardRepository";
 import type { DeckRepository } from "../repositories/interfaces/DeckRepository";
 import type { UserRepository } from "../repositories/interfaces/UserRepository";
-import { normalizeCardData } from "../utils/cardUtils";
+import { normalizeCardData, parseNewUserCard } from "../utils/cardUtils";
 import { applySourceMetadata } from "../utils/deckMetadata";
 
 /**
@@ -83,7 +82,7 @@ export class DeckService {
     const storedData = StoredDeckLearningDataSchema.parse({
       id: deckId,
       cardsNum: srcDeck.cardsNum,
-      settings: { zenMode: false, shuffleNewCards: false } as DeckSettings,
+      settings: { shuffleNewCards: false } as DeckSettings,
       updatedAt: srcDeck.updatedAt,
     });
 
@@ -99,13 +98,23 @@ export class DeckService {
    * @return {Promise<DeckLearningData[]>} Decks with fresh metadata from source
    */
   async getUserDecksWithMetadata(
-    userId: string
+    userId: string,
+    options: { publicOnly?: boolean } = {}
   ): Promise<DeckLearningData[]> {
     const stored = await this.userRepo.listUserDecks(userId);
     const sources = await this.deckRepo.getSourceDecksByIds(
       stored.map((d) => d.id)
     );
-    return stored.map((d) => applySourceMetadata(d, sources.get(d.id) ?? null));
+    const decks = stored.map((d) =>
+      applySourceMetadata(d, sources.get(d.id) ?? null)
+    );
+
+    if (!options.publicOnly) return decks;
+
+    // Reading someone else's library. Filter here rather than in the client:
+    // the public profile screen used to receive every deck and hide the
+    // private ones locally, so the data left the server regardless.
+    return decks.filter((deck) => deck.isPublic === true);
   }
 
   /**
@@ -144,7 +153,7 @@ export class DeckService {
 
     for (const [cardId, src] of sourceMap) {
       if (userCardIds.has(cardId)) continue;
-      const newCard = CardSchema.parse({
+      const newCard = parseNewUserCard({
         ...src,
         id: cardId,
         cardData: normalizeCardData({
@@ -452,7 +461,7 @@ export class DeckService {
           },
           tags: Array.isArray(src.tags) ? src.tags : [],
         });
-        const newCard = CardSchema.parse({
+        const newCard = parseNewUserCard({
           ...src,
           id: cardId,
           cardData: normalizeCardData(sanitized.cardData ?? { front: src.cardData.front || "", back: src.cardData.back || "" }),
