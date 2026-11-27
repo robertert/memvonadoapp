@@ -74,9 +74,10 @@ export type LearningMode = z.infer<typeof LearningModeSchema>;
  */
 export const DeckSettingsSchema = z
   .object({
+    /** Reviews per day; undefined means no limit, which is the default. */
     dueCardsNumPerDay: z.number().min(0).optional(),
+    /** New items per day; undefined falls back to the user's `dailyNew`. */
     newCardsNumPerDay: z.number().min(0).optional(),
-    zenMode: z.boolean().default(false),
     shuffleNewCards: z.boolean().default(false),
     learningMode: LearningModeSchema.optional(), // undefined = never selected
     bidirectional: z.boolean().default(false),

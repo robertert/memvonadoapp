@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState, useCallback } from "react";
+import { useEffect, useReducer, useRef, useState, useCallback } from "react";
 import { router } from "expo-router";
 import { useAuth } from "../../store/auth";
 import { cloudFunctions } from "../../services/cloudFunctions";
@@ -23,10 +23,40 @@ export function useCardLogic(id: string) {
   const [tooltip, setTooltip] = useState<TooltipState>({ shown: false });
   const streak = useStreakTracking();
 
-  // Initial fetch
+  /**
+   * Serialises the progress writes.
+   *
+   * An answer and an undo were both fired without awaiting anything, so they
+   * could reach the backend in either order or overlap. Chaining them here
+   * means the second write always sees the first one's result, which is what
+   * keeps the day's counters in step with the cards.
+   */
+  const pendingWrite = useRef<Promise<unknown>>(Promise.resolve());
+
+  /** Queue a progress write behind whatever is already in flight. */
+  const enqueueWrite = useCallback(
+    (write: () => Promise<unknown>, failureMessage: string): void => {
+      pendingWrite.current = pendingWrite.current
+        .catch(() => undefined)
+        .then(write)
+        .catch((error) => {
+          // The local session has already moved on, so this cannot block the
+          // user - but it must not vanish into a console line either: the card
+          // and the day's counters were not persisted, and the next session
+          // will serve that card again.
+          console.error(failureMessage, error);
+          dispatch({ type: "SET_ERROR", payload: failureMessage });
+        });
+    },
+    []
+  );
+
+  // Initial fetch. Depends on the deck id: the queue and the daily limits are
+  // read once per deck, and switching decks has to rebuild them.
   useEffect(() => {
-    fetchCards();
-  }, []);
+    void fetchCards();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   // Routing effect — fires when session finishes
   useEffect(() => {
@@ -34,14 +64,16 @@ export function useCardLogic(id: string) {
     const isEmpty = state.progress.all === 0;
     router.replace({
       pathname: "./victoryScreen",
-      params: isEmpty
-        ? { empty: "true" }
-        : {
-            completedNewToday: state.dailyStats?.completedNewToday,
-            completedDueToday: state.dailyStats?.completedDueToday,
-            empty: "false",
-            finished: "true",
-          },
+      params: {
+        // Sent in both branches. An empty session is usually the daily budget
+        // being spent rather than an empty deck, and dropping the counters
+        // there - as this used to - meant finishing your quota and coming back
+        // showed "nothing to learn" with no sign of the work done.
+        completedNewToday: state.dailyStats?.completedNewToday ?? 0,
+        completedDueToday: state.dailyStats?.completedDueToday ?? 0,
+        empty: isEmpty ? "true" : "false",
+        finished: isEmpty ? "false" : "true",
+      },
     });
   }, [state.status]);
 
@@ -85,23 +117,20 @@ export function useCardLogic(id: string) {
     dispatch({ type: "ANSWER_CARD", payload: { grade, ...result } });
     setIsBack(false);
 
-    // Fire-and-forget API update
-    void (async () => {
-      try {
-        if (userId && currentItem.card.id) {
-          await cloudFunctions.updateCardProgress(
-            userId,
-            id,
-            structuredClone(result.updatedItem.card),
-            result.scheduledTimeDelta,
-            result.newStats ?? undefined,
-            currentItem.direction
-          );
-        }
-      } catch (e) {
-        console.log("Error updating card progress:", e);
-      }
-    })();
+    if (!userId || !currentItem.card.id) return;
+
+    const card = structuredClone(result.updatedItem.card);
+    enqueueWrite(
+      () =>
+        cloudFunctions.updateCardProgress(
+          id,
+          card,
+          result.scheduledTimeDelta,
+          result.newStats ?? undefined,
+          currentItem.direction
+        ),
+      "Nie udało się zapisać postępu nauki"
+    );
   }
 
   function goBackInHistory(): void {
@@ -110,20 +139,14 @@ export function useCardLogic(id: string) {
 
     dispatch({ type: "UNDO_CARD" });
 
-    void (async () => {
-      try {
-        if (!lastEntry.dailyStats) {
-          throw new Error("Daily stats are not defined");
-        }
-        await cloudFunctions.undoCard(
-          id,
-          structuredClone(lastEntry.item.card),
-          lastEntry.dailyStats
-        );
-      } catch (error) {
-        console.error("Error undoing card:", error);
-      }
-    })();
+    const { dailyStats } = lastEntry;
+    if (!dailyStats) return;
+
+    const card = structuredClone(lastEntry.item.card);
+    enqueueWrite(
+      () => cloudFunctions.undoCard(id, card, dailyStats),
+      "Nie udało się cofnąć odpowiedzi"
+    );
   }
 
   const applyEditedCard = useCallback(() => {

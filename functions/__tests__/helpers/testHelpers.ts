@@ -653,7 +653,6 @@ export async function createTestUserDeck(
     title?: string;
     cardsNum?: number;
     settings?: {
-      zenMode?: boolean;
       dueCardsNumPerDay?: number;
       newCardsNumPerDay?: number;
       shuffleNewCards?: boolean;
@@ -663,13 +662,30 @@ export async function createTestUserDeck(
     lastReviewDate?: Date;
   } = {}
 ): Promise<void> {
+  // Deck metadata (title, category, icon, ...) is no longer denormalized onto
+  // the user's copy - it is joined from the source deck at read time (see
+  // src/utils/deckMetadata.ts). In production a user deck always has a source
+  // deck, so make sure one exists here too; otherwise reads fall back to
+  // "Untitled" and fail response validation.
+  const title = data.title || "Test User Deck";
+  const sourceRef = db.doc(`decks/${deckId}`);
+  if ((await sourceRef.get()).exists) {
+    // Respect a source deck the test set up itself, but honour an explicit title.
+    if (data.title) {
+      await sourceRef.set(
+        { title, title_lower: title.toLowerCase() },
+        { merge: true }
+      );
+    }
+  } else {
+    await createTestDeck(deckId, userId, { title });
+  }
+
   const deckData: Record<string, unknown> = {
     id: deckId,
-    title: data.title || "Test User Deck",
     cardsNum: data.cardsNum || 0,
     settings: (() => {
       const settings: Record<string, unknown> = {
-        zenMode: data.settings?.zenMode || false,
         shuffleNewCards: data.settings?.shuffleNewCards || false,
       };
       // Only add optional fields if provided (schema expects number | undefined, not null)

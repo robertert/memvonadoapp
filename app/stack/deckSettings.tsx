@@ -28,7 +28,14 @@ import { CalendarDaysIcon, BoltIcon } from "react-native-heroicons/solid";
 import {
   CATEGORY_OPTIONS,
   LEARNING_PACE_OPTIONS,
+  REVIEW_PACE_OPTIONS,
 } from "../../constants/settings";
+import {
+  DUE_CARDS_PACE_PRESETS,
+  NEW_CARDS_PACE_PRESETS,
+  isPresetDailyLimit,
+  parseDailyLimitInput,
+} from "../../utils/learningPace";
 
 type DeckParams = {
   isOwner: string;
@@ -47,6 +54,154 @@ const ICON_OPTIONS = [
   "cards-outline",
   "flashcard",
 ];
+
+
+interface DailyLimitOption {
+  readonly numPerDay: number;
+  readonly label: string;
+  readonly description: string;
+  readonly emoji: string;
+}
+
+interface DailyLimitSectionProps {
+  title: string;
+  options: readonly DailyLimitOption[];
+  presets: readonly number[];
+  customLabel: string;
+  /** When given, offers an explicit "no limit" choice that stores undefined. */
+  noLimitLabel?: string;
+  value: number | undefined;
+  onChange: (value: number | undefined) => void;
+}
+
+/**
+ * Preset chips plus a hand-typed value, for one daily limit.
+ *
+ * Whether the custom field is open is **derived** from the stored value rather
+ * than kept in local state. The old screen kept a `isCustomPace` flag that
+ * started as false on every mount, so reopening the settings of a deck with a
+ * hand-typed pace showed no chip selected and hid the field - the pace looked
+ * unset even though it was not.
+ *
+ * The input also no longer writes a sentinel. It used to store -1 for an empty
+ * field, which `DeckSettingsSchema` rejects, so clearing the field made the
+ * save fail with an unexplained alert.
+ */
+function DailyLimitSection({
+  title,
+  options,
+  presets,
+  customLabel,
+  noLimitLabel,
+  value,
+  onChange,
+}: DailyLimitSectionProps): React.JSX.Element {
+  const isPreset = isPresetDailyLimit(value, presets);
+  const hasNoLimit = value === undefined;
+  const [showCustom, setShowCustom] = useState<boolean>(
+    !isPreset && !hasNoLimit
+  );
+
+  // A value typed by hand is custom by definition; a preset or "no limit"
+  // chosen by tapping closes the field.
+  const customOpen = showCustom || (!isPreset && !hasNoLimit);
+
+  const activeDescription = options.find(
+    (option) => option.numPerDay === value
+  )?.description;
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.paceOptionsContainer}>
+        {noLimitLabel && (
+          <Pressable
+            onPress={() => {
+              setShowCustom(false);
+              onChange(undefined);
+            }}
+            style={[
+              styles.paceOption,
+              hasNoLimit && styles.paceOptionActive,
+            ]}
+          >
+            <Text style={styles.paceEmoji}>∞</Text>
+            <Text
+              style={[
+                styles.paceOptionLabel,
+                hasNoLimit && styles.paceOptionLabelActive,
+              ]}
+            >
+              {noLimitLabel}
+            </Text>
+          </Pressable>
+        )}
+
+        {options.map((option) => (
+          <Pressable
+            key={option.numPerDay}
+            onPress={() => {
+              setShowCustom(false);
+              onChange(option.numPerDay);
+            }}
+            style={[
+              styles.paceOption,
+              value === option.numPerDay && styles.paceOptionActive,
+            ]}
+          >
+            <Text style={styles.paceEmoji}>{option.emoji}</Text>
+            <Text
+              style={[
+                styles.paceOptionLabel,
+                value === option.numPerDay && styles.paceOptionLabelActive,
+              ]}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        ))}
+
+        <Pressable
+          onPress={() => setShowCustom(true)}
+          style={[styles.paceOption, customOpen && styles.paceOptionActive]}
+        >
+          <Text style={styles.paceEmoji}>⚙️</Text>
+          <Text
+            style={[
+              styles.paceOptionLabel,
+              customOpen && styles.paceOptionLabelActive,
+            ]}
+          >
+            Własne
+          </Text>
+        </Pressable>
+      </View>
+
+      {activeDescription && (
+        <View style={styles.paceInfoContainer}>
+          <Text style={styles.paceInfoText}>{activeDescription}</Text>
+        </View>
+      )}
+
+      {customOpen && (
+        <View style={styles.customInputContainer}>
+          <Text style={styles.customInputLabel}>{customLabel}</Text>
+          <TextInput
+            style={styles.customInput}
+            value={value?.toString() ?? ""}
+            onChangeText={(text) => {
+              // null means "no usable number in the field" - stored as unset
+              // rather than as an out-of-range sentinel.
+              onChange(parseDailyLimitInput(text) ?? undefined);
+            }}
+            keyboardType="numeric"
+            placeholder="10"
+          />
+        </View>
+      )}
+    </View>
+  );
+}
 
 export default function deckSettings(): React.JSX.Element {
   const safeArea = useSafeAreaInsets();
@@ -72,7 +227,6 @@ export default function deckSettings(): React.JSX.Element {
   >([]);
   const [isSearchingEditors, setIsSearchingEditors] = useState<boolean>(false);
   const [addingEditorId, setAddingEditorId] = useState<string | null>(null);
-  const [isCustomPace, setIsCustomPace] = useState<boolean>(false);
 
   const { userId, isAdmin } = useAuth();
 
@@ -350,120 +504,37 @@ export default function deckSettings(): React.JSX.Element {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Tempo nauki */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Tempo nauki</Text>
-            <View style={styles.paceOptionsContainer}>
-              {LEARNING_PACE_OPTIONS.map((option) => (
-                <Pressable
-                  key={option.value}
-                  onPress={() => {
-                    if (!deck) return;
-                    if (option.value === "custom") {
-                      setIsCustomPace(true);
-                      return;
-                    }
-                    setIsCustomPace(false);
-                    setDeck({
-                      ...deck,
-                      settings: {
-                        ...deck.settings,
-                        newCardsNumPerDay:
-                          option.value === "slow"
-                            ? LEARNING_PACE_OPTIONS.find(
-                                (opt) => opt.value === "slow"
-                              )?.numPerDay || 5
-                            : option.value === "medium"
-                            ? LEARNING_PACE_OPTIONS.find(
-                                (opt) => opt.value === "medium"
-                              )?.numPerDay || 15
-                            : LEARNING_PACE_OPTIONS.find(
-                                (opt) => opt.value === "fast"
-                              )?.numPerDay || 30,
-                      },
-                    });
-                  }}
-                  style={[
-                    styles.paceOption,
-                    deck?.settings.newCardsNumPerDay === option.numPerDay &&
-                      styles.paceOptionActive,
-                  ]}
-                >
-                  <Text style={styles.paceEmoji}>{option.emoji}</Text>
-                  <Text
-                    style={[
-                      styles.paceOptionLabel,
-                      deck?.settings.newCardsNumPerDay === option.numPerDay &&
-                        styles.paceOptionLabelActive,
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+          <DailyLimitSection
+            title="Tempo nauki"
+            options={LEARNING_PACE_OPTIONS}
+            presets={NEW_CARDS_PACE_PRESETS}
+            customLabel="Liczba nowych kart dziennie:"
+            value={deck?.settings.newCardsNumPerDay}
+            onChange={(newCardsNumPerDay) => {
+              if (!deck) return;
+              setDeck({
+                ...deck,
+                settings: { ...deck.settings, newCardsNumPerDay },
+              });
+            }}
+          />
 
-            {/* Wyświetlanie liczby kart dziennie */}
-            <View style={styles.paceInfoContainer}>
-              <Text style={styles.paceInfoText}>
-                {LEARNING_PACE_OPTIONS.find(
-                  (opt) => opt.numPerDay === deck?.settings.newCardsNumPerDay
-                )?.description || ""}
-              </Text>
-            </View>
+          <DailyLimitSection
+            title="Liczba powtórek"
+            options={REVIEW_PACE_OPTIONS}
+            presets={DUE_CARDS_PACE_PRESETS}
+            customLabel="Liczba powtórek dziennie:"
+            noLimitLabel="Bez limitu"
+            value={deck?.settings.dueCardsNumPerDay}
+            onChange={(dueCardsNumPerDay) => {
+              if (!deck) return;
+              setDeck({
+                ...deck,
+                settings: { ...deck.settings, dueCardsNumPerDay },
+              });
+            }}
+          />
 
-            {isCustomPace && (
-              <View style={styles.customInputContainer}>
-                <Text style={styles.customInputLabel}>
-                  Liczba nowych kart dziennie:
-                </Text>
-                <TextInput
-                  style={styles.customInput}
-                  value={deck?.settings.newCardsNumPerDay?.toString() || ""}
-                  onChangeText={(text) => {
-                    if (!deck) return;
-                    const num = parseInt(text) || 0;
-                    setDeck({
-                      ...deck,
-                      settings: {
-                        ...deck.settings,
-                        newCardsNumPerDay: num > 0 ? num : -1,
-                      },
-                    });
-                  }}
-                  keyboardType="numeric"
-                  placeholder="10"
-                />
-              </View>
-            )}
-          </View>
-
-          {/* Tryb zen */}
-          <View style={styles.section}>
-            <View style={styles.settingRow}>
-              <View style={styles.settingInfo}>
-                <Text style={styles.settingTitle}>Tryb zen</Text>
-                <Text style={styles.settingDescription}>
-                  Wyłącz wszystkie rozpraszacze podczas nauki
-                </Text>
-              </View>
-              <Switch
-                value={deck?.settings.zenMode}
-                onValueChange={(value) => {
-                  if (!deck) return;
-                  setDeck({
-                    ...deck,
-                    settings: { ...deck.settings, zenMode: value },
-                  });
-                }}
-                trackColor={{
-                  false: Colors.primary_500,
-                  true: Colors.accent_500,
-                }}
-                thumbColor={Colors.primary_700}
-              />
-            </View>
-          </View>
 
           {/* Mieszaj nowe karty */}
           <View style={styles.section}>

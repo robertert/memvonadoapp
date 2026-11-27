@@ -11,7 +11,7 @@
  */
 
 import * as admin from "firebase-admin";
-import { testEnv, cleanup } from "./setup";
+import { testEnv, cleanup } from "../setup";
 import {
   createTestUser,
   createTestUserDeck,
@@ -23,7 +23,7 @@ import {
   createMockCallableRequest,
   getLearningStateSnapshot,
   wrapAction,
-} from "./helpers/testHelpers";
+} from "../helpers/testHelpers";
 import {
   createFirestoreCard,
   makeNewCard,
@@ -31,24 +31,24 @@ import {
   makeGraduatedCard,
   makeCardAlgo,
   buildRoundCardMix,
-} from "./helpers/cardFactory";
-import { CardGrade } from "../src/types/common";
+} from "../helpers/cardFactory";
+import { CardGrade } from "../../src/types/common";
 import {
   assertDailyStatsNonNegative,
   assertDailyStatsRespectLimit,
   assertNoDuplicateSessionItems,
-} from "./helpers/learningInvariants";
-import { runLearningRoundScenario } from "./helpers/learningRoundRunner";
+} from "../helpers/learningInvariants";
+import { runLearningRoundScenario } from "../helpers/learningRoundRunner";
 
 const db = admin.firestore();
 
-let deckFunctions: typeof import("../src/handlers/deckHandlers");
-let userFunctions: typeof import("../src/handlers/userHandlers");
+let deckFunctions: typeof import("../../src/handlers/deckHandlers");
+let userFunctions: typeof import("../../src/handlers/userHandlers");
 
 describe("Learning flow (E2E)", () => {
   beforeEach(async () => {
-    deckFunctions = await import("../src/handlers/deckHandlers");
-    userFunctions = await import("../src/handlers/userHandlers");
+    deckFunctions = await import("../../src/handlers/deckHandlers");
+    userFunctions = await import("../../src/handlers/userHandlers");
   });
 
   afterAll(() => {
@@ -67,7 +67,7 @@ describe("Learning flow (E2E)", () => {
     beforeEach(async () => {
       await createTestUser(userId);
       await createTestUserDeck(userId, deckId, {
-        settings: { newCardsNumPerDay: 10, zenMode: false, shuffleNewCards: false },
+        settings: { newCardsNumPerDay: 10, shuffleNewCards: false },
       });
       await createFirestoreCard(userId, deckId, makeNewCard(cardId));
       await waitForFirestore();
@@ -116,7 +116,6 @@ describe("Learning flow (E2E)", () => {
         createMockCallableRequest({
           auth: { uid: userId },
           data: {
-            userId,
             deckId,
             card: updatedCard,
             scheduledTime: 10 * 60 * 1000,
@@ -177,7 +176,6 @@ describe("Learning flow (E2E)", () => {
         createMockCallableRequest({
           auth: { uid: userId },
           data: {
-            userId,
             deckId,
             card: graduatingCard,
             scheduledTime: 24 * 60 * 60 * 1000,
@@ -257,7 +255,6 @@ describe("Learning flow (E2E)", () => {
         createMockCallableRequest({
           auth: { uid: userId },
           data: {
-            userId,
             deckId,
             card: updatedCard,
             scheduledTime,
@@ -335,7 +332,6 @@ describe("Learning flow (E2E)", () => {
         createMockCallableRequest({
           auth: { uid: userId },
           data: {
-            userId,
             deckId,
             card: updatedCard,
             scheduledTime: sessionDelayMs,
@@ -367,7 +363,7 @@ describe("Learning flow (E2E)", () => {
     beforeEach(async () => {
       await createTestUser(userId);
       await createTestUserDeck(userId, deckId, {
-        settings: { newCardsNumPerDay: 5, zenMode: false, shuffleNewCards: false },
+        settings: { newCardsNumPerDay: 5, shuffleNewCards: false },
       });
     });
 
@@ -428,7 +424,6 @@ describe("Learning flow (E2E)", () => {
         settings: {
           bidirectional: true,
           newCardsNumPerDay: 10,
-          zenMode: false,
           shuffleNewCards: false,
         },
       });
@@ -489,7 +484,6 @@ describe("Learning flow (E2E)", () => {
         createMockCallableRequest({
           auth: { uid: userId },
           data: {
-            userId,
             deckId,
             card: forwardCard,
             scheduledTime: 10 * 60 * 1000,
@@ -537,7 +531,6 @@ describe("Learning flow (E2E)", () => {
         createMockCallableRequest({
           auth: { uid: userId },
           data: {
-            userId,
             deckId,
             card: reverseCard,
             scheduledTime: 10 * 60 * 1000,
@@ -613,7 +606,6 @@ describe("Learning flow (E2E)", () => {
           settings: {
             bidirectional: cfg.bidirectional,
             newCardsNumPerDay: cfg.newCardsNumPerDay,
-            zenMode: false,
             shuffleNewCards: false,
           },
           cardsNum: cfg.newCards + cfg.dueCards,
@@ -706,7 +698,6 @@ describe("Learning flow (E2E)", () => {
         createMockCallableRequest({
           auth: { uid: userId },
           data: {
-            userId,
             deckId,
             card,
             scheduledTime: 86400000,
@@ -750,7 +741,6 @@ describe("Learning flow (E2E)", () => {
         createMockCallableRequest({
           auth: { uid: userId },
           data: {
-            userId,
             deckId,
             card,
             scheduledTime: 86400000,

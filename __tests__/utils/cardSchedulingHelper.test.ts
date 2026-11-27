@@ -495,3 +495,174 @@ describe("evaluateCardAnswer — matrix coverage", () => {
     expect(reverseResult.updatedItem.card.firstLearn?.isFirst).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Counter conservation
+// ---------------------------------------------------------------------------
+
+/**
+ * The on-screen "X / Y" counter is the sum of six daily numbers, and the server
+ * guarantees at session start that
+ *   newCardsRemaining + dueCardsRemaining + inProgressNewCards + inProgressDueCards
+ * equals the number of items in the queue (LearnService._computeRemainingFromItems).
+ *
+ * The client then maintains those numbers itself on every answer. For the total
+ * to keep meaning anything, each answer must move a card between buckets rather
+ * than create or destroy one: the six-way sum has to be invariant, and a card
+ * must leave the queue exactly when it lands in a `completed` bucket.
+ *
+ * This passes on the current code - all six branches of evaluateCardAnswer were
+ * checked by hand and each is conservative. It is here as a lock, not as a bug
+ * report: the arithmetic is spread across a long if/else chain where a future
+ * edit could silently break it, and the symptom would be a counter that drifts
+ * over a long session rather than an exception.
+ */
+describe("evaluateCardAnswer — counter conservation", () => {
+  const grades = [
+    CardGrade.Wrong,
+    CardGrade.Hard,
+    CardGrade.Good,
+    CardGrade.Easy,
+  ] as const;
+
+  const phases = [
+    {
+      label: "new",
+      build: () => {
+        const card = makeBaseCard();
+        card.firstLearn = makeFirstLearn({ isNew: true });
+        return card;
+      },
+    },
+    {
+      label: "firstLearn (one good already)",
+      build: () => {
+        const card = makeBaseCard();
+        card.firstLearn = makeFirstLearn({
+          isNew: false,
+          isFirst: true,
+          consecutiveGood: 1,
+        });
+        return card;
+      },
+    },
+    {
+      label: "firstLearn (fresh)",
+      build: () => {
+        const card = makeBaseCard();
+        card.firstLearn = makeFirstLearn({
+          isNew: false,
+          isFirst: true,
+          consecutiveGood: 0,
+        });
+        return card;
+      },
+    },
+    {
+      label: "graduated",
+      build: () => {
+        const card = makeBaseCard();
+        card.firstLearn = makeFirstLearn({ isNew: false, isFirst: false });
+        card.cardAlgo = makeCardAlgo({ due: new Date(Date.now() - 60_000) });
+        return card;
+      },
+    },
+  ] as const;
+
+  /** The six numbers whose sum the counter displays. */
+  function total(stats: DailyStats): number {
+    return (
+      stats.newCardsRemaining +
+      stats.dueCardsRemaining +
+      stats.inProgressNewCards +
+      stats.inProgressDueCards +
+      stats.completedNewToday +
+      stats.completedDueToday
+    );
+  }
+
+  describe.each(phases)("$label", ({ build }) => {
+    describe.each(grades)("grade=%s", (grade) => {
+      it.each([false, true])(
+        "seenInSession=%s leaves the six-way total unchanged",
+        (seen) => {
+          const before = makeStats({
+            newCardsRemaining: 2,
+            dueCardsRemaining: 2,
+            inProgressDueCards: 1,
+            inProgressNewCards: 1,
+            completedNewToday: 3,
+            completedDueToday: 4,
+          });
+
+          const result = evaluateCardAnswer(
+            makeItem(build(), "forward", seen) as any,
+            grade,
+            before
+          );
+
+          // newStats === null means "nothing about the day changed", which is
+          // conservative by definition.
+          if (result.newStats) {
+            expect(total(result.newStats)).toBe(total(before));
+          }
+        }
+      );
+
+      it.each([false, true])(
+        "seenInSession=%s only completes a card that leaves the queue",
+        (seen) => {
+          const before = makeStats({
+            newCardsRemaining: 2,
+            dueCardsRemaining: 2,
+            inProgressDueCards: 1,
+            inProgressNewCards: 1,
+          });
+
+          const result = evaluateCardAnswer(
+            makeItem(build(), "forward", seen) as any,
+            grade,
+            before
+          );
+
+          if (!result.newStats) return;
+          const completedDelta =
+            result.newStats.completedNewToday -
+            before.completedNewToday +
+            (result.newStats.completedDueToday - before.completedDueToday);
+
+          // A card counted as completed must not still be queued, and a card
+          // still queued must not have been counted.
+          expect(completedDelta).toBe(result.sessionItem === null ? 1 : 0);
+        }
+      );
+    });
+  });
+
+  it("never reports a negative counter, even from an exhausted day", () => {
+    const exhausted = makeStats({
+      newCardsRemaining: 0,
+      dueCardsRemaining: 0,
+      inProgressNewCards: 0,
+      inProgressDueCards: 0,
+    });
+
+    for (const { build } of phases) {
+      for (const grade of grades) {
+        for (const seen of [false, true]) {
+          const result = evaluateCardAnswer(
+            makeItem(build(), "forward", seen) as any,
+            grade,
+            exhausted
+          );
+          if (!result.newStats) continue;
+          for (const value of Object.values(result.newStats)) {
+            if (typeof value === "number") {
+              expect(value).toBeGreaterThanOrEqual(0);
+            }
+          }
+        }
+      }
+    }
+  });
+});

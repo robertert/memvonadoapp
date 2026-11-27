@@ -8,7 +8,7 @@ function makeStored(
   return {
     id: "d1",
     cardsNum: 4,
-    settings: { zenMode: false, shuffleNewCards: false, bidirectional: false },
+    settings: { shuffleNewCards: false, bidirectional: false },
     cardIds: ["c1", "c2"],
     lastReviewDate: new Date("2026-01-01"),
     updatedAt: new Date("2026-01-02"),

@@ -168,7 +168,11 @@ describe("updateCardProgress handler", () => {
     ).rejects.toMatchObject({ code: "invalid-argument" });
   });
 
-  it("throws permission-denied when userId != auth.uid", async () => {
+  it("rejects an injected userId outright", async () => {
+    // This handler used to hold the only correct ownership guard in the file
+    // (auth.uid !== userId -> permission-denied). The field is gone from the
+    // schema now, so a second identity cannot be submitted at all and the
+    // strict schema rejects the attempt before any service runs.
     await expect(
       (updateCardProgress as Function)({
         auth: makeAuth("different-user"),
@@ -180,14 +184,14 @@ describe("updateCardProgress handler", () => {
           dailyStats: null,
         },
       })
-    ).rejects.toMatchObject({ code: "permission-denied" });
+    ).rejects.toMatchObject({ code: "invalid-argument" });
+    expect(progressMock.updateProgress).not.toHaveBeenCalled();
   });
 
-  it("returns success for valid request", async () => {
+  it("writes progress for the caller, taken from the token", async () => {
     const result = await (updateCardProgress as Function)({
       auth: makeAuth("user-1"),
       data: {
-        userId: "user-1",
         deckId: "d1",
         card: makeCard(),
         scheduledTime: 1000,
@@ -195,7 +199,9 @@ describe("updateCardProgress handler", () => {
       },
     });
 
-    expect(progressMock.updateProgress).toHaveBeenCalledTimes(1);
+    expect(progressMock.updateProgress).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1" })
+    );
     expect(result).toMatchObject({ success: true });
   });
 });

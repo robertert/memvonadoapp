@@ -1,33 +1,69 @@
+import {
+  DUE_CARDS_PACE_PRESETS,
+  NEW_CARDS_PACE_PRESETS,
+} from "../utils/learningPace";
+
+/**
+ * One-tap choices for the deck's daily limits.
+ *
+ * The preset numbers live in `utils/learningPace.ts` so the screen and the
+ * helpers that interpret a stored value cannot disagree.
+ *
+ * There is deliberately no "custom" entry with a sentinel value. The old one
+ * carried `numPerDay: -1`, which the settings schema rejects (`min(0)`), so
+ * selecting it could never be saved and the chip could never light up - a deck
+ * with a hand-typed pace showed no selection at all. "Custom" is a state of the
+ * screen now, derived with `isPresetDailyLimit`.
+ */
 export const LEARNING_PACE_OPTIONS = [
   {
-    value: "slow",
-    numPerDay: 5,
+    numPerDay: NEW_CARDS_PACE_PRESETS[0],
     label: "Spokojnie",
-    description: "5 kart/dzień",
+    description: `${NEW_CARDS_PACE_PRESETS[0]} nowych kart/dzień`,
     emoji: "🐢",
   },
   {
-    value: "medium",
-    numPerDay: 15,
+    numPerDay: NEW_CARDS_PACE_PRESETS[1],
     label: "Normalne",
-    description: "15 kart/dzień",
+    description: `${NEW_CARDS_PACE_PRESETS[1]} nowych kart/dzień`,
     emoji: "🚶",
   },
   {
-    value: "fast",
-    numPerDay: 30,
+    numPerDay: NEW_CARDS_PACE_PRESETS[2],
     label: "Turbo",
-    description: "30 kart/dzień",
+    description: `${NEW_CARDS_PACE_PRESETS[2]} nowych kart/dzień`,
     emoji: "⚡",
   },
+] as const;
+
+/**
+ * One-tap choices for how many reviews a day the deck serves.
+ *
+ * Previously there were none: `dueCardsNumPerDay` sat in the settings schema
+ * and was read by nothing, so a deck served its entire backlog in one sitting
+ * after a break. An unset limit still means "no limit", which keeps existing
+ * decks behaving exactly as they did.
+ */
+export const REVIEW_PACE_OPTIONS = [
   {
-    value: "custom",
-    numPerDay: -1,
-    label: "Własne",
-    description: "Ustaw ręcznie",
-    emoji: "⚙️",
+    numPerDay: DUE_CARDS_PACE_PRESETS[0],
+    label: "Krótko",
+    description: `${DUE_CARDS_PACE_PRESETS[0]} powtórek/dzień`,
+    emoji: "🌱",
   },
-];
+  {
+    numPerDay: DUE_CARDS_PACE_PRESETS[1],
+    label: "Średnio",
+    description: `${DUE_CARDS_PACE_PRESETS[1]} powtórek/dzień`,
+    emoji: "🌿",
+  },
+  {
+    numPerDay: DUE_CARDS_PACE_PRESETS[2],
+    label: "Dużo",
+    description: `${DUE_CARDS_PACE_PRESETS[2]} powtórek/dzień`,
+    emoji: "🌳",
+  },
+] as const;
 
 export const LANGUAGE_OPTIONS = [
   {
@@ -69,9 +105,6 @@ export const DEFAULT_DECK_LEARNING_DATA = {
   icon: "cards",
   language: "en",
   settings: {
-    dueCardsNumPerDay: 0,
-    newCardsNumPerDay: 0,
-    zenMode: false,
     shuffleNewCards: false,
   },
 };

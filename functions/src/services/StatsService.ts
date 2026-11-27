@@ -1,7 +1,10 @@
 import type { DailyStats, UserDailyStats } from "memvocado-types";
 import type { UserRepository } from "../repositories/interfaces/UserRepository";
 import type { StatsRepository } from "../repositories/interfaces/StatsRepository";
-import { formatYmdInTimeZone } from "../utils/dateUtils";
+import {
+  formatYmdInTimeZone,
+  startOfDayInTimeZone,
+} from "../utils/dateUtils";
 
 /**
  * Business logic for daily stats retrieval.
@@ -37,6 +40,21 @@ export class StatsService {
     const statsYmd = formatYmdInTimeZone(stats.lastUpdatedStats, timeZone);
 
     return statsYmd === todayYmd ? stats : null;
+  }
+
+  /**
+   * The instant the user's current day began, in their own timezone.
+   *
+   * Callers that read stored daily stats need it to tell today's numbers from
+   * yesterday's without each of them re-deriving the timezone.
+   *
+   * @param {string} userId - User ID
+   * @return {Promise<Date>} start of the user's current day
+   */
+  async startOfUserDay(userId: string): Promise<Date> {
+    const user = await this.userRepo.getUser(userId);
+    const timeZone = user?.settings?.timeZone ?? "UTC";
+    return startOfDayInTimeZone(new Date(), timeZone);
   }
 
   /**

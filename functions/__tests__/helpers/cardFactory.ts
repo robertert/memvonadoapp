@@ -279,11 +279,9 @@ export async function setupStudyScenario(
   } = config;
 
   const deckSettings: Partial<DeckSettings> & {
-    zenMode: boolean;
     shuffleNewCards: boolean;
     bidirectional: boolean;
   } = {
-    zenMode: false,
     shuffleNewCards: false,
     bidirectional,
   };

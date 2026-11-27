@@ -1,14 +1,14 @@
 import {
-  CardSchema,
   StudySessionCreateSchema,
   CardGrade,
   type Card,
-  type CardAlgo,
   type DailyStats,
 } from "memvocado-types";
 import type { CardRepository } from "../repositories/interfaces/CardRepository";
 import type { UserRepository } from "../repositories/interfaces/UserRepository";
 import type { StatsRepository } from "../repositories/interfaces/StatsRepository";
+import { computeUpdatedCard } from "../domain/cardScheduling";
+import { startOfDayInTimeZone } from "../utils/dateUtils";
 
 export interface UpdateProgressInput {
   userId: string;
@@ -22,21 +22,16 @@ export interface UpdateProgressInput {
 export interface UndoCardInput {
   userId: string;
   deckId: string;
+  /**
+   * The card as it was before the answer being undone.
+   *
+   * There used to be a second `previousCard` field, but the only caller passed
+   * the same object for both: the client sends one card - the pre-answer state -
+   * and that is what gets restored and whose study session is deleted.
+   */
   card: Card;
-  previousCard: Card;
   dailyStats?: DailyStats;
 }
-
-const DEFAULT_CARD_ALGO: CardAlgo = {
-  difficulty: 2.5,
-  scheduled_days: 1,
-  due: new Date(),
-  reps: 0,
-  state: 0,
-  stability: 0,
-  elapsed_days: 0,
-  lapses: 0,
-};
 
 /**
  * Business logic for updateCardProgress and undoCard.
@@ -62,7 +57,7 @@ export class CardProgressService {
     const { userId, deckId, card, scheduledTime, direction, dailyStats } =
       input;
 
-    const updated = this._computeUpdatedCard(
+    const updated = computeUpdatedCard(
       card,
       scheduledTime,
       direction ?? "forward"
@@ -78,16 +73,9 @@ export class CardProgressService {
     await this.userRepo.addStudySession(userId, session);
 
     if (dailyStats) {
-      const previousStats = await this.statsRepo.getDeckDailyStats(
-        userId,
-        deckId
-      );
-      await this.statsRepo.updateDailyStats(
-        userId,
-        deckId,
-        dailyStats,
-        previousStats
-      );
+      await this.statsRepo.updateDailyStats(userId, deckId, dailyStats, {
+        staleBefore: await this._startOfUserDay(userId),
+      });
     }
 
     await this.userRepo.incrementField(userId, "stats.totalReviews", 1);
@@ -98,82 +86,34 @@ export class CardProgressService {
    * @return {Promise<void>}
    */
   async undoCard(input: UndoCardInput): Promise<void> {
-    const { userId, deckId, card, previousCard, dailyStats } = input;
+    const { userId, deckId, card, dailyStats } = input;
 
-    await this.cardRepo.setCard(userId, deckId, previousCard);
+    await this.cardRepo.setCard(userId, deckId, card);
 
     if (dailyStats) {
-      const previousStats = await this.statsRepo.getDeckDailyStats(
-        userId,
-        deckId
-      );
-      await this.statsRepo.updateDailyStats(
-        userId,
-        deckId,
-        dailyStats,
-        previousStats
-      );
+      await this.statsRepo.updateDailyStats(userId, deckId, dailyStats, {
+        staleBefore: await this._startOfUserDay(userId),
+      });
     }
 
     await this.userRepo.deleteLatestStudySession(userId, card.id);
   }
 
   /**
-   * Pure function: compute the updated Card after a review.
-   * Applies scheduledTime to the correct algo fields based on direction
-   * (forward → firstLearn/cardAlgo, reverse → firstLearnReverse/cardAlgoReverse).
-   * No I/O — fully unit-testable without mocks.
-   * @param {Card} card - Current card state
-   * @param {number} scheduledTime - Milliseconds until next review
-   * @param {"forward" | "reverse"} direction - Review direction
-   * @return {Card} Updated card
+   * The instant the user's current day began, in their own timezone.
+   *
+   * The stats write needs it to tell today's counters from yesterday's. Reading
+   * the previously stored stats here instead - which is what this used to do -
+   * left a window for a concurrent write to land in between, so both writes
+   * measured their delta against the same stale baseline and both applied it.
+   * The baseline is read inside the repository's transaction now.
+   *
+   * @param {string} userId - User ID
+   * @return {Promise<Date>} start of the user's current day
    */
-  _computeUpdatedCard(
-    card: Card,
-    scheduledTime: number,
-    direction: "forward" | "reverse"
-  ): Card {
-    const now = Date.now();
-    let cardUpdateData: Card;
-
-    if (direction === "reverse") {
-      if (card.firstLearnReverse?.isFirst) {
-        cardUpdateData = CardSchema.parse({
-          ...card,
-          firstLearnReverse: {
-            ...card.firstLearnReverse,
-            due: new Date(now + scheduledTime),
-          },
-        });
-      } else {
-        cardUpdateData = CardSchema.parse({
-          ...card,
-          cardAlgoReverse: {
-            ...(card.cardAlgoReverse ?? DEFAULT_CARD_ALGO),
-            due: new Date(now + scheduledTime),
-          },
-        });
-      }
-    } else {
-      if (card.firstLearn?.isFirst) {
-        cardUpdateData = CardSchema.parse({
-          ...card,
-          firstLearn: {
-            ...card.firstLearn,
-            due: new Date(now + scheduledTime),
-          },
-        });
-      } else {
-        cardUpdateData = CardSchema.parse({
-          ...card,
-          cardAlgo: {
-            ...(card.cardAlgo ?? DEFAULT_CARD_ALGO),
-            due: new Date(now + scheduledTime),
-          },
-        });
-      }
-    }
-
-    return cardUpdateData;
+  private async _startOfUserDay(userId: string): Promise<Date> {
+    const user = await this.userRepo.getUser(userId);
+    const timeZone = user?.settings?.timeZone ?? "UTC";
+    return startOfDayInTimeZone(new Date(), timeZone);
   }
 }

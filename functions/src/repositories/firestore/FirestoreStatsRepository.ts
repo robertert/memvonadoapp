@@ -44,44 +44,62 @@ export class FirestoreStatsRepository implements StatsRepository {
   }
 
   /**
+   * Move the deck stats and the user aggregate forward in one transaction.
+   *
+   * The baseline is read here rather than supplied by the caller, so two
+   * concurrent reviews cannot both measure their delta against the same stale
+   * value and both apply it. Firestore retries the transaction on contention,
+   * which serialises them.
+   *
    * @param {string} userId - User ID
    * @param {string} deckId - Deck ID
-   * @param {DailyStats} newDeckStats - New deck-level daily stats
-   * @param {DailyStats | null} previousDeckStats - Previous deck-level daily stats
+   * @param {DailyStats} newDeckStats - stats the caller wants to be true
+   * @param {object} options - day-boundary context
+   * @param {Date} options.staleBefore - start of the caller's current day
    * @return {Promise<void>}
    */
   async updateDailyStats(
     userId: string,
     deckId: string,
     newDeckStats: DailyStats,
-    previousDeckStats: DailyStats | null
+    options: { staleBefore: Date }
   ): Promise<void> {
     const deckRef = db.doc(`users/${userId}/decks/${deckId}`);
     const userRef = db.doc(`users/${userId}`);
+    const validated = DailyStatsSchema.parse(newDeckStats);
 
-    const validatedDailyStats = DailyStatsSchema.parse(newDeckStats);
-    const validatedBefore = previousDeckStats ?? {
-      completedNewToday: 0,
-      completedDueToday: 0,
-    };
+    await db.runTransaction(async (tx) => {
+      const deckSnap = await tx.get(deckRef);
+      const storedRaw = deckSnap.data()?.dailyStats;
+      const stored = storedRaw ? DailyStatsSchema.parse(storedRaw) : null;
 
-    const completedNewDiff =
-      validatedDailyStats.completedNewToday - validatedBefore.completedNewToday;
-    const completedDueDiff =
-      validatedDailyStats.completedDueToday - validatedBefore.completedDueToday;
+      const storedNew = stored?.completedNewToday ?? 0;
+      const storedDue = stored?.completedDueToday ?? 0;
 
-    const batch = db.batch();
-    batch.update(deckRef, {
-      dailyStats: {
-        ...validatedDailyStats,
-        lastUpdatedStats: new Date(),
-      },
+      // What this review actually added, measured against what is on disk now.
+      const newDiff = validated.completedNewToday - storedNew;
+      const dueDiff = validated.completedDueToday - storedDue;
+
+      // Stats stamped before the caller's day began describe yesterday. The
+      // caller's absolute counters still include yesterday's work, so today's
+      // true total is just the difference.
+      const isStale =
+        stored?.lastUpdatedStats != null &&
+        stored.lastUpdatedStats.getTime() < options.staleBefore.getTime();
+
+      tx.update(deckRef, {
+        dailyStats: {
+          ...validated,
+          completedNewToday: isStale ? newDiff : validated.completedNewToday,
+          completedDueToday: isStale ? dueDiff : validated.completedDueToday,
+          lastUpdatedStats: new Date(),
+        },
+      });
+      tx.update(userRef, {
+        "dailyStats.completedNewToday": FieldValue.increment(newDiff),
+        "dailyStats.completedDueToday": FieldValue.increment(dueDiff),
+        "dailyStats.lastUpdatedStats": new Date(),
+      });
     });
-    batch.update(userRef, {
-      "dailyStats.completedNewToday": FieldValue.increment(completedNewDiff),
-      "dailyStats.completedDueToday": FieldValue.increment(completedDueDiff),
-      "dailyStats.lastUpdatedStats": new Date(),
-    });
-    await batch.commit();
   }
 }

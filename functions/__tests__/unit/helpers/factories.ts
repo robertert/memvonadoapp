@@ -69,7 +69,6 @@ export function makeDeck(overrides?: Partial<DeckLearningData>): DeckLearningDat
     cardsNum: 0,
     updatedAt: new Date(),
     settings: {
-      zenMode: false,
       shuffleNewCards: false,
       bidirectional: false,
     },

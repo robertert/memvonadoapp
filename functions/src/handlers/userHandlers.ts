@@ -25,12 +25,9 @@ import {
   GetUserActivityHeatmapResponseSchema,
   GetUserAwardsRequestSchema,
   GetUserAwardsResponseSchema,
-  SubmitPointsRequestSchema,
-  SubmitPointsResponseSchema as ApiSubmitPointsResponseSchema,
   UpdateUserSettingsRequestSchema,
   ServerNowSchema,
   GetCurrentSeasonResponseSchema,
-  WeeklyRollOverResponseSchema as ApiWeeklyRollOverResponseSchema,
   UndoCardRequestSchema,
   UndoCardResponseSchema,
   UpdateCardProgressAllInOneRequestSchema,
@@ -58,7 +55,10 @@ import { UserService } from "../services/UserService";
 import { SeasonService } from "../services/SeasonService";
 import { AvocadoService } from "../services/AvocadoService";
 import { DeckService } from "../services/DeckService";
+import { StatsService } from "../services/StatsService";
 import { createDispatcher } from "../utils/dispatch";
+import { requireAuth } from "../utils/auth";
+import { statsForToday } from "../utils/dailyStats";
 
 const cardRepo = new FirestoreCardRepository();
 const userRepo = new FirestoreUserRepository();
@@ -73,6 +73,7 @@ const streakService = new StreakService(userRepo, avocadoService);
 const userService = new UserService(userRepo);
 const seasonService = new SeasonService(seasonRepo, userRepo);
 const deckService = new DeckService(deckRepo, cardRepo, userRepo);
+const statsService = new StatsService(statsRepo, userRepo);
 
 const handleZodError = (error: unknown, context: string) => {
   if (error instanceof z.ZodError) {
@@ -200,6 +201,8 @@ export const updateUserStreakIfQualified = async (request: CallableRequest) => {
  * Get user decks with cards
  */
 export const getUserDecks = async (request: CallableRequest) => {
+  const callerId = requireAuth(request);
+
   const parsedRequest = GetUserDecksRequestSchema.safeParse(request.data || {});
   if (!parsedRequest.success) {
     logger.error("getUserDecks: invalid request", {
@@ -210,11 +213,27 @@ export const getUserDecks = async (request: CallableRequest) => {
     });
   }
 
-  const { userId } = parsedRequest.data;
+  const { targetUserId } = parsedRequest.data;
+  const ownerId = targetUserId ?? callerId;
+  const isOwnLibrary = ownerId === callerId;
 
   try {
-    const decks = await deckService.getUserDecksWithMetadata(userId);
-    const validatedResponse = GetUserDecksResponseSchema.parse({ decks });
+    const decks = await deckService.getUserDecksWithMetadata(ownerId, {
+      publicOnly: !isOwnLibrary,
+    });
+
+    // The library and the dashboard render each deck's daily progress from
+    // this response. Deck stats are only reset when a session starts, so a
+    // plain read can hand back yesterday's numbers.
+    const staleBefore = await statsService.startOfUserDay(ownerId);
+    const decksWithTodaysStats = decks.map((deck) => ({
+      ...deck,
+      dailyStats: statsForToday(deck.dailyStats, staleBefore),
+    }));
+
+    const validatedResponse = GetUserDecksResponseSchema.parse({
+      decks: decksWithTodaysStats,
+    });
     return serializeTimestamps(validatedResponse);
   } catch (error) {
     logger.error("Error getting user decks", error);
@@ -227,6 +246,8 @@ export const getUserDecks = async (request: CallableRequest) => {
 };
 
 export const undoCard = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const parsedRequest = UndoCardRequestSchema.safeParse(request.data || {});
   if (!parsedRequest.success) {
     logger.error("undoCard: invalid request", {
@@ -236,11 +257,6 @@ export const undoCard = async (request: CallableRequest) => {
       issues: parsedRequest.error.issues,
     });
   }
-  const auth = request.auth;
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
-  const userId = auth.uid;
 
   try {
     const { deckId, card, dailyStats } = parsedRequest.data;
@@ -250,7 +266,6 @@ export const undoCard = async (request: CallableRequest) => {
       userId,
       deckId,
       card: validatedCard,
-      previousCard: validatedCard,
       dailyStats: dailyStats ?? undefined,
     });
 
@@ -267,6 +282,8 @@ export const undoCard = async (request: CallableRequest) => {
 };
 
 export const updateCardProgressAllInOne = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const parsedRequest = UpdateCardProgressAllInOneRequestSchema.safeParse(
     request.data || {}
   );
@@ -278,11 +295,6 @@ export const updateCardProgressAllInOne = async (request: CallableRequest) => {
       issues: parsedRequest.error.issues,
     });
   }
-  const auth = request.auth;
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
-  const userId = auth.uid;
 
   const { isIncrement } = parsedRequest.data;
 
@@ -304,6 +316,12 @@ export const updateCardProgressAllInOne = async (request: CallableRequest) => {
  * Update card progress after review
  */
 export const updateCardProgress = async (request: CallableRequest) => {
+  // This handler used to hold the only correct ownership guard in the file
+  // (auth.uid !== userId -> permission-denied). With userId gone from the
+  // request schema the guard has nothing left to compare, which is the point:
+  // there is no second identity to disagree with the token.
+  const userId = requireAuth(request);
+
   const parsedRequest = UpdateCardProgressRequestSchema.safeParse(
     request.data || {}
   );
@@ -316,18 +334,9 @@ export const updateCardProgress = async (request: CallableRequest) => {
     });
   }
 
-  const { userId, deckId, card, scheduledTime, dailyStats, direction } =
+  const { deckId, card, scheduledTime, dailyStats, direction } =
     parsedRequest.data;
-  const auth = request.auth;
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Authentication required");
-  }
-  if (auth.uid !== userId) {
-    throw new HttpsError(
-      "permission-denied",
-      "Cannot update progress for another user"
-    );
-  }
+
   if (scheduledTime <= 0 || !Number.isFinite(scheduledTime)) {
     throw new HttpsError(
       "invalid-argument",
@@ -361,6 +370,8 @@ export const updateCardProgress = async (request: CallableRequest) => {
  * Get user progress and statistics
  */
 export const getUserProgress = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const parsedRequest = GetUserProgressRequestSchema.safeParse(
     request.data || {}
   );
@@ -372,8 +383,6 @@ export const getUserProgress = async (request: CallableRequest) => {
       issues: parsedRequest.error.issues,
     });
   }
-
-  const { userId } = parsedRequest.data;
 
   try {
     const progress = await userService.getUserProgress(userId);
@@ -397,6 +406,8 @@ export const getUserProgress = async (request: CallableRequest) => {
  * Get user settings
  */
 export const getUserSettings = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const parsedRequest = GetUserSettingsRequestSchema.safeParse(
     request.data || {}
   );
@@ -408,8 +419,6 @@ export const getUserSettings = async (request: CallableRequest) => {
       issues: parsedRequest.error.issues,
     });
   }
-
-  const { userId } = parsedRequest.data;
 
   try {
     const settings = await userService.getUserSettings(userId);
@@ -429,7 +438,9 @@ export const getUserSettings = async (request: CallableRequest) => {
 /**
  * Return server authoritative time
  */
-export const serverNow = async () => {
+export const serverNow = async (request: CallableRequest) => {
+  requireAuth(request);
+
   const now = new Date();
   const rawResponse = {
     nowMs: now.getTime(),
@@ -451,7 +462,9 @@ export const serverNow = async () => {
 /**
  * Get or initialize current season (weekly windows, server-defined)
  */
-export const getCurrentSeason = async () => {
+export const getCurrentSeason = async (request: CallableRequest) => {
+  requireAuth(request);
+
   try {
     const season = await seasonService.getOrInitializeSeason();
     const validatedResponse = GetCurrentSeasonResponseSchema.parse(season);
@@ -469,57 +482,12 @@ export const getCurrentSeason = async () => {
 /**
  * Submit points for current season (authoritative, server-timestamped)
  */
-export const submitPoints = async (request: CallableRequest) => {
-  const parsedRequest = SubmitPointsRequestSchema.safeParse(request.data || {});
-  if (!parsedRequest.success) {
-    logger.error("submitPoints: invalid request", {
-      issues: parsedRequest.error.issues,
-    });
-    throw new HttpsError("invalid-argument", "Invalid request data", {
-      issues: parsedRequest.error.issues,
-    });
-  }
-  try {
-    const { userId, delta } = parsedRequest.data;
-    await seasonService.submitPoints(userId, delta);
-    const validatedResponse = ApiSubmitPointsResponseSchema.parse({ success: true });
-    return serializeTimestamps(validatedResponse);
-  } catch (error) {
-    handleZodError(error, "submitPoints");
-    if (error instanceof HttpsError) {
-      throw error;
-    }
-    throw new HttpsError("internal", "Failed to submit points");
-  }
-};
-
-/**
- * Close current season and publish simple leaderboard snapshot
- */
-export const weeklyRollOver = async () => {
-  try {
-    const { nextSeasonId } = await seasonService.rollOverSeason();
-    const validatedResponse = ApiWeeklyRollOverResponseSchema.parse({
-      success: true,
-      nextSeasonId,
-    });
-    return serializeTimestamps(validatedResponse);
-  } catch (error) {
-    if ((error as { code?: string }).code === "failed-precondition") {
-      throw new HttpsError("failed-precondition", "No current season");
-    }
-    handleZodError(error, "weeklyRollOver");
-    if (error instanceof HttpsError) {
-      throw error;
-    }
-    throw new HttpsError("internal", "Failed to roll over season");
-  }
-};
-
 /**
  * Update user settings
  */
 export const updateUserSettings = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const parsedRequest = UpdateUserSettingsRequestSchema.safeParse(
     request.data || {}
   );
@@ -532,7 +500,7 @@ export const updateUserSettings = async (request: CallableRequest) => {
     });
   }
 
-  const { userId, settings } = parsedRequest.data;
+  const { settings } = parsedRequest.data;
 
   try {
     const validatedSettings = UserSettingsSchema.parse(settings);
@@ -553,6 +521,8 @@ export const updateUserSettings = async (request: CallableRequest) => {
  * Get user profile with full information
  */
 export const getUserProfile = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const parsedRequest = GetUserProfileRequestSchema.safeParse(
     request.data || {}
   );
@@ -564,8 +534,6 @@ export const getUserProfile = async (request: CallableRequest) => {
       issues: parsedRequest.error.issues,
     });
   }
-
-  const { userId } = parsedRequest.data;
 
   try {
     const user = await userRepo.getUser(userId);
@@ -589,6 +557,8 @@ export const getUserProfile = async (request: CallableRequest) => {
  * Get user activity heatmap data
  */
 export const getUserActivityHeatmap = async (request: CallableRequest) => {
+  const callerId = requireAuth(request);
+
   const parsedRequest = GetUserActivityHeatmapRequestSchema.safeParse(
     request.data || {}
   );
@@ -601,7 +571,11 @@ export const getUserActivityHeatmap = async (request: CallableRequest) => {
     });
   }
 
-  const { userId, weeks = 16 } = parsedRequest.data;
+  const { targetUserId, weeks = 16 } = parsedRequest.data;
+  // The heatmap is already shown on public profiles, so a target other than
+  // the caller is legitimate here - unlike the deck library, it holds no
+  // private rows to filter.
+  const userId = targetUserId ?? callerId;
 
   try {
     const heatmapData = await userService.getActivityHeatmap(userId, weeks);
@@ -621,6 +595,8 @@ export const getUserActivityHeatmap = async (request: CallableRequest) => {
  * Get user awards
  */
 export const getUserAwards = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const parsedRequest = GetUserAwardsRequestSchema.safeParse(
     request.data || {}
   );
@@ -632,8 +608,6 @@ export const getUserAwards = async (request: CallableRequest) => {
       issues: parsedRequest.error.issues,
     });
   }
-
-  const { userId } = parsedRequest.data;
 
   try {
     const awards = await userService.getUserAwards(userId);
@@ -797,8 +771,6 @@ export const userApi = onCall(
     getUserSettings,
     serverNow,
     getCurrentSeason,
-    submitPoints,
-    weeklyRollOver,
     updateUserSettings,
     getUserProfile,
     getUserActivityHeatmap,

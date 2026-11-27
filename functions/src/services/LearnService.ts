@@ -1,32 +1,26 @@
-import type { Card, DailyStats, DeckLearningData } from "memvocado-types";
+import type { DailyStats, DeckLearningData } from "memvocado-types";
 import type { CardRepository } from "../repositories/interfaces/CardRepository";
 import type { DeckRepository } from "../repositories/interfaces/DeckRepository";
 import type { UserRepository } from "../repositories/interfaces/UserRepository";
 import type { StatsRepository } from "../repositories/interfaces/StatsRepository";
 import { formatYmdInTimeZone } from "../utils/dateUtils";
 import { applySourceMetadata } from "../utils/deckMetadata";
+import {
+  allocateNewItemBudget,
+  initialDailyStats,
+  interleaveItems,
+  remainingNewItemBudget,
+  takeWithinLimit,
+  DEFAULT_NEW_ITEM_LIMIT,
+  type SessionItem,
+} from "../domain/sessionAssembly";
 
-export type SessionItem = { card: Card; direction: "forward" | "reverse" };
+export type { SessionItem };
 
 export interface StartSessionResult {
   items: SessionItem[];
   dailyStats: DailyStats;
   deck: DeckLearningData;
-}
-
-export interface ApplyDailyLimitParams {
-  newCards: Card[];
-  dueCards: Card[];
-  todayStats: DailyStats | null;
-  itemLimit: number;
-  bidirectional: boolean;
-}
-
-export interface ApplyDailyLimitResult {
-  /** New cards after applying the daily item-limit cap */
-  newCardsStripped: Card[];
-  /** Initialised daily stats (either from todayStats or freshly computed) */
-  currentStats: DailyStats;
 }
 
 /**
@@ -65,70 +59,112 @@ export class LearnService {
 
     const bidirectional = deck.settings.bidirectional ?? false;
 
-    const [dueCards, newCards] = await Promise.all([
+    const [dueCards, userData] = await Promise.all([
       this.cardRepo.getDueCards(userId, deckId),
-      this.cardRepo.getNewCards(userId, deckId, {
-        effectiveLimit: 9999,
-        shuffleNewCards: deck.settings.shuffleNewCards ?? false,
-      }),
+      this.userRepo.getUser(userId),
     ]);
 
-    const userData = await this.userRepo.getUser(userId);
     const timeZone = userData?.settings?.timeZone ?? "UTC";
-
     const todayStats = await this._getOrResetStats(userId, deckId, timeZone);
 
-    const itemLimit =
+    // Two independent budgets. New material is capped by the deck's pace (or
+    // the user's default); reviews are capped only if the deck asks for it, so
+    // decks that never set a review limit keep serving their whole backlog.
+    const newItemLimit =
       deck.settings.newCardsNumPerDay ??
       userData?.settings?.dailyNew ??
-      50;
+      DEFAULT_NEW_ITEM_LIMIT;
+    const dueItemLimit = deck.settings.dueCardsNumPerDay;
+    const newBudget = remainingNewItemBudget(todayStats, newItemLimit);
 
-    const { newCardsStripped, currentStats } = this._applyDailyLimit({
-      newCards,
-      dueCards,
-      todayStats,
-      itemLimit,
-      bidirectional,
+    // Fetch only as many new cards as the budget can actually serve. This used
+    // to ask for 9999 and throw almost all of them away.
+    const costPerNewCard = bidirectional ? 2 : 1;
+    const newCards = await this.cardRepo.getNewCards(userId, deckId, {
+      effectiveLimit: Math.floor(newBudget / costPerNewCard),
+      shuffleNewCards: deck.settings.shuffleNewCards ?? false,
     });
+
+    const currentStats = initialDailyStats(todayStats);
 
     let items: SessionItem[];
 
     if (bidirectional) {
+      // Seeds firstLearnReverse on cards that lack it, mutating them in place -
+      // which is what makes the dueCardsWithNewReverse filter below work.
       await this.cardRepo.initReverseFields(userId, deckId, [
-        ...newCardsStripped,
+        ...newCards,
         ...dueCards,
       ]);
-      const dueReverseCards = await this.cardRepo.getDueReverseCards(userId, deckId);
+      const dueReverseCards = await this.cardRepo.getDueReverseCards(
+        userId,
+        deckId
+      );
 
       const dueCardsWithNewReverse = dueCards.filter(
         (c) => c.firstLearnReverse?.isNew
       );
 
-      const forwardDueItems: SessionItem[] = dueCards.map((card) => ({
-        card,
-        direction: "forward" as const,
-      }));
-      const forwardNewItems: SessionItem[] = newCardsStripped.map((card) => ({
-        card,
-        direction: "forward" as const,
-      }));
-      const reverseDueItems: SessionItem[] = dueReverseCards.map((card) => ({
-        card,
-        direction: "reverse" as const,
-      }));
-      const reverseNewItems: SessionItem[] = [
-        ...newCardsStripped.map((card) => ({ card, direction: "reverse" as const })),
-        ...dueCardsWithNewReverse.map((card) => ({ card, direction: "reverse" as const })),
+      // The reverse side of a card already in review is new material too, so it
+      // comes out of the same budget. Appending it afterwards, as this used to,
+      // is what made enabling bidirectional dump the whole deck at once.
+      const allocated = allocateNewItemBudget({
+        newCards,
+        dueCardsWithNewReverse,
+        budget: newBudget,
+        bidirectional: true,
+      });
+
+      const dueItems = takeWithinLimit(
+        [
+          ...dueCards.map((card) => ({ card, direction: "forward" as const })),
+          ...dueReverseCards.map((card) => ({
+            card,
+            direction: "reverse" as const,
+          })),
+        ],
+        dueItemLimit
+      );
+
+      const forwardItems: SessionItem[] = [
+        ...dueItems.filter((i) => i.direction === "forward"),
+        ...allocated.newCards.map((card) => ({
+          card,
+          direction: "forward" as const,
+        })),
+      ];
+      const reverseItems: SessionItem[] = [
+        ...dueItems.filter((i) => i.direction === "reverse"),
+        ...allocated.newCards.map((card) => ({
+          card,
+          direction: "reverse" as const,
+        })),
+        ...allocated.reverseOfDue.map((card) => ({
+          card,
+          direction: "reverse" as const,
+        })),
       ];
 
-      items = this._interleaveItems(
-        [...forwardDueItems, ...forwardNewItems],
-        [...reverseDueItems, ...reverseNewItems]
-      );
+      items = interleaveItems(forwardItems, reverseItems);
     } else {
+      const allocated = allocateNewItemBudget({
+        newCards,
+        dueCardsWithNewReverse: [],
+        budget: newBudget,
+        bidirectional: false,
+      });
+
+      const dueItems = takeWithinLimit(
+        dueCards.map((card) => ({ card, direction: "forward" as const })),
+        dueItemLimit
+      );
+
       items = [
-        ...dueCards.map((card) => ({ card, direction: "forward" as const })),
-        ...newCardsStripped.map((card) => ({ card, direction: "forward" as const })),
+        ...dueItems,
+        ...allocated.newCards.map((card) => ({
+          card,
+          direction: "forward" as const,
+        })),
       ];
     }
 
@@ -190,77 +226,6 @@ export class LearnService {
       inProgressNewCards,
       inProgressDueCards: 0,
     };
-  }
-
-  /**
-   * Pure function: clips newCards to the remaining daily item slots.
-   * No I/O — fully unit-testable without mocks.
-   * @param {ApplyDailyLimitParams} params - Limit params
-   * @return {ApplyDailyLimitResult} Clipped cards and initialised stats
-   */
-  _applyDailyLimit(params: ApplyDailyLimitParams): ApplyDailyLimitResult {
-    const { newCards, dueCards, todayStats, itemLimit, bidirectional } = params;
-
-    let currentStats: DailyStats;
-    if (todayStats) {
-      currentStats = { ...todayStats };
-    } else {
-      currentStats = {
-        newCardsRemaining: newCards.length,
-        dueCardsRemaining: dueCards.length,
-        inProgressDueCards: 0,
-        inProgressNewCards: 0,
-        completedNewToday: 0,
-        completedDueToday: 0,
-        lastUpdatedStats: new Date(),
-      };
-    }
-
-    const newItemsNotStarted = bidirectional ? newCards.length * 2 : newCards.length;
-    const newCardsTotal =
-      (currentStats.inProgressNewCards ?? 0) +
-      (currentStats.completedNewToday ?? 0) +
-      newItemsNotStarted;
-
-    const remainingItemSlots = Math.max(
-      0,
-      itemLimit -
-        (currentStats.inProgressNewCards ?? 0) -
-        (currentStats.completedNewToday ?? 0)
-    );
-    const newCardSlots = bidirectional
-      ? Math.floor(remainingItemSlots / 2)
-      : remainingItemSlots;
-
-    const newCardsStripped =
-      newCardsTotal > itemLimit ? newCards.slice(0, newCardSlots) : newCards;
-
-    currentStats.newCardsRemaining = bidirectional
-      ? newCardsStripped.length * 2
-      : newCardsStripped.length;
-
-    return { newCardsStripped, currentStats };
-  }
-
-  /**
-   * Pure function: interleaves forward and reverse SessionItem arrays so that
-   * one forward item alternates with one reverse item.
-   * No I/O — fully unit-testable without mocks.
-   * @param {SessionItem[]} forward - Forward items
-   * @param {SessionItem[]} reverse - Reverse items
-   * @return {SessionItem[]} Interleaved items
-   */
-  _interleaveItems(
-    forward: SessionItem[],
-    reverse: SessionItem[]
-  ): SessionItem[] {
-    const result: SessionItem[] = [];
-    const maxLen = Math.max(forward.length, reverse.length);
-    for (let i = 0; i < maxLen; i++) {
-      if (i < forward.length) result.push(forward[i]);
-      if (i < reverse.length) result.push(reverse[i]);
-    }
-    return result;
   }
 
   /**

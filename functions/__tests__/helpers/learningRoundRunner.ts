@@ -128,7 +128,6 @@ export async function runLearningRoundScenario(
       await options.updateWrapped({
         auth: { uid: options.userId },
         data: {
-          userId: options.userId,
           deckId: options.deckId,
           card: updatedCard,
           scheduledTime: options.scheduledTimeMs,

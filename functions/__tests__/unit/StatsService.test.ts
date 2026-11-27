@@ -161,3 +161,54 @@ describe("StatsService.aggregateUserStats", () => {
     expect((user as any)?.stats?.totalDecks).toBe(0);
   });
 });
+
+describe("StatsService.startOfUserDay", () => {
+  it("resolves the day boundary in the user's own timezone", async () => {
+    // Callers that read stored daily stats need this to tell today's numbers
+    // from yesterday's; using the server's clock would reset a day early or
+    // late for anyone outside UTC.
+    const { service, userRepo } = makeService();
+    userRepo.seed(
+      "u1",
+      makeUser({
+        id: "u1",
+        settings: {
+          theme: "light",
+          notificationsEnabled: true,
+          dailyGoal: 10,
+          language: "en",
+          timeZone: "Europe/Warsaw",
+        },
+      })
+    );
+
+    const start = await service.startOfUserDay("u1");
+
+    expect(start.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Europe/Warsaw",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(start)
+    ).toBe("00:00");
+  });
+
+  it("falls back to UTC for a user with no timezone", async () => {
+    const { service, userRepo } = makeService();
+    userRepo.seed("u1", makeUser({ id: "u1" }));
+
+    const start = await service.startOfUserDay("u1");
+
+    expect(start.toISOString()).toMatch(/T00:00:00\.000Z$/);
+  });
+
+  it("falls back to UTC for a user that does not exist", async () => {
+    const { service } = makeService();
+
+    const start = await service.startOfUserDay("nobody");
+
+    expect(start.toISOString()).toMatch(/T00:00:00\.000Z$/);
+  });
+});

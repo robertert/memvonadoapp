@@ -1,4 +1,12 @@
+import type { Card } from "memvocado-types";
 import { LearnService } from "../../src/services/LearnService";
+import {
+  allocateNewItemBudget,
+  initialDailyStats,
+  interleaveItems,
+  remainingNewItemBudget,
+  takeWithinLimit,
+} from "../../src/domain/sessionAssembly";
 import {
   InMemoryCardRepository,
   InMemoryDeckRepository,
@@ -17,147 +25,184 @@ function makeService() {
   const cardRepo = new InMemoryCardRepository();
   const deckRepo = new InMemoryDeckRepository();
   const userRepo = new InMemoryUserRepository();
-  const statsRepo = new InMemoryStatsRepository();
+  const statsRepo = new InMemoryStatsRepository(deckRepo);
   const service = new LearnService(cardRepo, deckRepo, userRepo, statsRepo);
   return { service, cardRepo, deckRepo, userRepo, statsRepo };
 }
 
 // ---------------------------------------------------------------------------
-// _applyDailyLimit
+// Budget helpers
 // ---------------------------------------------------------------------------
 
-describe("_applyDailyLimit", () => {
-  let service: LearnService;
-
-  beforeEach(() => {
-    ({ service } = makeService());
+/**
+ * These replace the tests for `applyDailyLimit`, which clipped physical new
+ * cards and also initialised `newCardsRemaining` / `dueCardsRemaining`. The
+ * latter was dead: `_computeRemainingFromItems` recomputes both from the
+ * assembled queue immediately afterwards, so the old assertions pinned a value
+ * nothing ever read.
+ */
+describe("remainingNewItemBudget", () => {
+  it("gives the whole limit when nothing has been started today", () => {
+    expect(remainingNewItemBudget(null, 10)).toBe(10);
   });
 
-  it("clips new cards to itemLimit", () => {
-    const newCards = Array.from({ length: 10 }, (_, i) => makeNewCard(`card-${i}`));
-    const { newCardsStripped } = service._applyDailyLimit({
-      newCards,
-      dueCards: [],
-      todayStats: null,
-      itemLimit: 5,
-      bidirectional: false,
-    });
-    expect(newCardsStripped).toHaveLength(5);
+  it("counts cards completed today against the budget", () => {
+    const stats = makeDailyStats({ completedNewToday: 4 });
+    expect(remainingNewItemBudget(stats, 10)).toBe(6);
   });
 
-  it("bidirectional: floor(limit/2) physical cards", () => {
-    const newCards = Array.from({ length: 10 }, (_, i) => makeNewCard(`card-${i}`));
-    const { newCardsStripped } = service._applyDailyLimit({
-      newCards,
-      dueCards: [],
-      todayStats: null,
-      itemLimit: 6,
-      bidirectional: true,
-    });
-    // floor(6/2) = 3 physical cards → 6 items
-    expect(newCardsStripped).toHaveLength(3);
+  it("counts cards still half-learned against the budget", () => {
+    // Material taken on today is spent whether or not it was finished.
+    const stats = makeDailyStats({ inProgressNewCards: 3 });
+    expect(remainingNewItemBudget(stats, 10)).toBe(7);
   });
 
-  it("does not clip when under limit", () => {
-    const newCards = Array.from({ length: 3 }, (_, i) => makeNewCard(`card-${i}`));
-    const { newCardsStripped } = service._applyDailyLimit({
-      newCards,
-      dueCards: [],
-      todayStats: null,
-      itemLimit: 10,
-      bidirectional: false,
+  it("counts both together", () => {
+    const stats = makeDailyStats({
+      completedNewToday: 4,
+      inProgressNewCards: 3,
     });
-    expect(newCardsStripped).toHaveLength(3);
+    expect(remainingNewItemBudget(stats, 10)).toBe(3);
   });
 
-  it("accounts for inProgressNewCards", () => {
-    const newCards = Array.from({ length: 10 }, (_, i) => makeNewCard(`card-${i}`));
-    const todayStats = makeDailyStats({ inProgressNewCards: 3 });
-    const { newCardsStripped } = service._applyDailyLimit({
-      newCards,
-      dueCards: [],
-      todayStats,
-      itemLimit: 5,
-      bidirectional: false,
-    });
-    // remainingItemSlots = 5 - 3 = 2
-    expect(newCardsStripped).toHaveLength(2);
-  });
-
-  it("returns 0 new cards when limit is exactly exhausted (inProgress + completed = limit)", () => {
-    const newCards = Array.from({ length: 5 }, (_, i) => makeNewCard(`card-${i}`));
-    const todayStats = makeDailyStats({ inProgressNewCards: 3, completedNewToday: 2 });
-    // 3 + 2 = 5 = limit → 0 remaining slots
-    const { newCardsStripped } = service._applyDailyLimit({
-      newCards,
-      dueCards: [],
-      todayStats,
-      itemLimit: 5,
-      bidirectional: false,
-    });
-    expect(newCardsStripped).toHaveLength(0);
-  });
-
-  it("accounts for completedNewToday", () => {
-    const newCards = Array.from({ length: 10 }, (_, i) => makeNewCard(`card-${i}`));
-    const todayStats = makeDailyStats({ completedNewToday: 4 });
-    const { newCardsStripped } = service._applyDailyLimit({
-      newCards,
-      dueCards: [],
-      todayStats,
-      itemLimit: 5,
-      bidirectional: false,
-    });
-    // remainingItemSlots = 5 - 4 = 1
-    expect(newCardsStripped).toHaveLength(1);
-  });
-
-  it("fresh stats: initializes newCardsRemaining and dueCardsRemaining", () => {
-    const newCards = [makeNewCard("n1"), makeNewCard("n2")];
-    const dueCards = [makeDueCard("d1"), makeDueCard("d2"), makeDueCard("d3")];
-    const { currentStats } = service._applyDailyLimit({
-      newCards,
-      dueCards,
-      todayStats: null,
-      itemLimit: 50,
-      bidirectional: false,
-    });
-    expect(currentStats.dueCardsRemaining).toBe(3);
-    expect(currentStats.newCardsRemaining).toBe(2);
-  });
-
-  it("existing stats: preserves completedNewToday and completedDueToday", () => {
-    const newCards = [makeNewCard("n1")];
-    const todayStats = makeDailyStats({ completedNewToday: 7, completedDueToday: 2 });
-    const { currentStats } = service._applyDailyLimit({
-      newCards,
-      dueCards: [],
-      todayStats,
-      itemLimit: 50,
-      bidirectional: false,
-    });
-    expect(currentStats.completedNewToday).toBe(7);
-    expect(currentStats.completedDueToday).toBe(2);
-  });
-
-  it("bidirectional: newCardsRemaining counts items (2× physical cards)", () => {
-    const newCards = [makeNewCard("n1"), makeNewCard("n2"), makeNewCard("n3")];
-    const { currentStats } = service._applyDailyLimit({
-      newCards,
-      dueCards: [],
-      todayStats: null,
-      itemLimit: 50,
-      bidirectional: true,
-    });
-    expect(currentStats.newCardsRemaining).toBe(6);
+  it("returns zero rather than a negative budget", () => {
+    const stats = makeDailyStats({ completedNewToday: 12 });
+    expect(remainingNewItemBudget(stats, 10)).toBe(0);
   });
 });
+
+describe("takeWithinLimit", () => {
+  it("returns everything when no limit is set", () => {
+    // An unset review limit must keep behaving as it always did.
+    expect(takeWithinLimit([1, 2, 3], undefined)).toEqual([1, 2, 3]);
+  });
+
+  it("clips to the limit", () => {
+    expect(takeWithinLimit([1, 2, 3], 2)).toEqual([1, 2]);
+  });
+
+  it("distinguishes a limit of zero from no limit", () => {
+    expect(takeWithinLimit([1, 2, 3], 0)).toEqual([]);
+  });
+
+  it("returns everything when the limit exceeds the list", () => {
+    expect(takeWithinLimit([1, 2], 9)).toEqual([1, 2]);
+  });
+});
+
+describe("allocateNewItemBudget", () => {
+  const cards = (n: number) =>
+    Array.from({ length: n }, (_, i) => makeNewCard(`n${i}`));
+
+  it("spends one item per card in a one-directional deck", () => {
+    const got = allocateNewItemBudget({
+      newCards: cards(5),
+      dueCardsWithNewReverse: [],
+      budget: 3,
+      bidirectional: false,
+    });
+    expect(got.newCards).toHaveLength(3);
+    expect(got.reverseOfDue).toEqual([]);
+  });
+
+  it("spends two items per card in a bidirectional deck", () => {
+    const got = allocateNewItemBudget({
+      newCards: cards(5),
+      dueCardsWithNewReverse: [],
+      budget: 4,
+      bidirectional: true,
+    });
+    expect(got.newCards).toHaveLength(2);
+  });
+
+  it("serves new cards whole rather than splitting one across days", () => {
+    // An odd budget leaves a slot unused instead of introducing a forward side
+    // without its reverse.
+    const got = allocateNewItemBudget({
+      newCards: cards(5),
+      dueCardsWithNewReverse: [],
+      budget: 5,
+      bidirectional: true,
+    });
+    expect(got.newCards).toHaveLength(2);
+  });
+
+  it("gives the leftover slots to reverse sides of due cards", () => {
+    const got = allocateNewItemBudget({
+      newCards: cards(1),
+      dueCardsWithNewReverse: cards(4),
+      budget: 5,
+      bidirectional: true,
+    });
+    // 1 new card costs 2, leaving 3 slots for reverse sides.
+    expect(got.newCards).toHaveLength(1);
+    expect(got.reverseOfDue).toHaveLength(3);
+  });
+
+  it("prefers new cards over reverse sides of cards already known", () => {
+    const got = allocateNewItemBudget({
+      newCards: cards(3),
+      dueCardsWithNewReverse: cards(10),
+      budget: 4,
+      bidirectional: true,
+    });
+    expect(got.newCards).toHaveLength(2);
+    expect(got.reverseOfDue).toHaveLength(0);
+  });
+
+  it("ignores reverse sides entirely in a one-directional deck", () => {
+    const got = allocateNewItemBudget({
+      newCards: [],
+      dueCardsWithNewReverse: cards(4),
+      budget: 10,
+      bidirectional: false,
+    });
+    expect(got.reverseOfDue).toEqual([]);
+  });
+
+  it("serves nothing on an exhausted budget", () => {
+    const got = allocateNewItemBudget({
+      newCards: cards(5),
+      dueCardsWithNewReverse: cards(5),
+      budget: 0,
+      bidirectional: true,
+    });
+    expect(got.newCards).toEqual([]);
+    expect(got.reverseOfDue).toEqual([]);
+  });
+});
+
+describe("initialDailyStats", () => {
+  it("carries today's completed counters forward", () => {
+    const stats = makeDailyStats({
+      completedNewToday: 3,
+      completedDueToday: 7,
+    });
+    const got = initialDailyStats(stats);
+    expect(got.completedNewToday).toBe(3);
+    expect(got.completedDueToday).toBe(7);
+  });
+
+  it("starts a fresh day at zero", () => {
+    const got = initialDailyStats(null);
+    expect(got.completedNewToday).toBe(0);
+    expect(got.completedDueToday).toBe(0);
+  });
+
+  it("copies rather than aliases the stats it was given", () => {
+    const stats = makeDailyStats({ completedNewToday: 3 });
+    const got = initialDailyStats(stats);
+    got.completedNewToday = 99;
+    expect(stats.completedNewToday).toBe(3);
+  });
+});
+
 
 // ---------------------------------------------------------------------------
 // _interleaveItems
 // ---------------------------------------------------------------------------
 
-describe("_interleaveItems", () => {
+describe("interleaveItems", () => {
   let service: LearnService;
 
   beforeEach(() => {
@@ -174,7 +219,7 @@ describe("_interleaveItems", () => {
   });
 
   it("alternates forward and reverse", () => {
-    const result = service._interleaveItems(
+    const result = interleaveItems(
       [fwd("a"), fwd("b")],
       [rev("a"), rev("b")]
     );
@@ -187,7 +232,7 @@ describe("_interleaveItems", () => {
   });
 
   it("handles unequal lengths (more forward)", () => {
-    const result = service._interleaveItems(
+    const result = interleaveItems(
       [fwd("a"), fwd("b"), fwd("c")],
       [rev("a")]
     );
@@ -199,7 +244,7 @@ describe("_interleaveItems", () => {
   });
 
   it("handles unequal lengths (more reverse)", () => {
-    const result = service._interleaveItems(
+    const result = interleaveItems(
       [fwd("a")],
       [rev("a"), rev("b"), rev("c")]
     );
@@ -211,7 +256,7 @@ describe("_interleaveItems", () => {
   });
 
   it("returns empty for two empty arrays", () => {
-    const result = service._interleaveItems([], []);
+    const result = interleaveItems([], []);
     expect(result).toHaveLength(0);
   });
 });
@@ -262,7 +307,7 @@ describe("startSession (in-memory)", () => {
       DECK_ID,
       makeDeck({
         id: DECK_ID,
-        settings: { zenMode: false, shuffleNewCards: false, bidirectional: true },
+        settings: { shuffleNewCards: false, bidirectional: true },
       })
     );
     userRepo.seed(USER_ID, makeUser({ id: USER_ID }));
@@ -408,7 +453,7 @@ describe("startSession — counter reconciliation", () => {
       DECK_ID,
       makeDeck({
         id: DECK_ID,
-        settings: { zenMode: false, shuffleNewCards: false, bidirectional: true },
+        settings: { shuffleNewCards: false, bidirectional: true },
       })
     );
     userRepo.seed(USER_ID, makeUser({ id: USER_ID }));
@@ -422,5 +467,253 @@ describe("startSession — counter reconciliation", () => {
     // Reverse-new item is counted (previously undercounted to 0).
     expect(result.dailyStats.newCardsRemaining).toBe(1);
     expect(result.dailyStats.dueCardsRemaining).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Daily budgets
+// ---------------------------------------------------------------------------
+
+/**
+ * A session has two budgets: how many *new* items it may introduce and how many
+ * *review* items it may serve. Neither was enforced correctly.
+ *
+ * `dueCardsNumPerDay` existed in the deck settings schema and was read by
+ * nothing at all, so a user returning after a break got their whole backlog in
+ * one sitting with no way to pace it.
+ *
+ * The new-item budget was applied to forward new cards only, before the
+ * bidirectional branch ran. The reverse sides of due cards were appended
+ * afterwards, uncapped - so enabling bidirectional on an established deck
+ * injected one brand-new item per due card in a single session.
+ */
+describe("startSession — daily budgets", () => {
+  const USER_ID = "user-1";
+  const DECK_ID = "deck-1";
+
+  /** Items in the built session that are still unseen in their direction. */
+  function newItemCount(items: { card: Card; direction: string }[]): number {
+    return items.filter((i) => {
+      const fl = i.direction === "reverse" ? i.card.firstLearnReverse : i.card.firstLearn;
+      return fl?.isNew ?? true;
+    }).length;
+  }
+
+  /** Items in the built session that are reviews rather than new material. */
+  function reviewItemCount(items: { card: Card; direction: string }[]): number {
+    return items.length - newItemCount(items);
+  }
+
+  describe("review budget (dueCardsNumPerDay)", () => {
+    it("clips due cards to the configured limit", async () => {
+      const { service, cardRepo, deckRepo, userRepo } = makeService();
+      deckRepo.seed(
+        USER_ID,
+        DECK_ID,
+        makeDeck({
+          id: DECK_ID,
+          settings: {
+            shuffleNewCards: false,
+            bidirectional: false,
+            dueCardsNumPerDay: 2,
+          },
+        })
+      );
+      userRepo.seed(USER_ID, makeUser({ id: USER_ID }));
+      cardRepo.seed(USER_ID, DECK_ID, [
+        makeDueCard("d1"),
+        makeDueCard("d2"),
+        makeDueCard("d3"),
+        makeDueCard("d4"),
+        makeDueCard("d5"),
+      ]);
+
+      const result = await service.startSession({ userId: USER_ID, deckId: DECK_ID });
+
+      expect(reviewItemCount(result.items)).toBe(2);
+    });
+
+    it("serves the whole backlog when no limit is configured", async () => {
+      // Default stays unlimited so existing decks keep behaving as before.
+      const { service, cardRepo, deckRepo, userRepo } = makeService();
+      deckRepo.seed(USER_ID, DECK_ID, makeDeck({ id: DECK_ID }));
+      userRepo.seed(USER_ID, makeUser({ id: USER_ID }));
+      cardRepo.seed(USER_ID, DECK_ID, [
+        makeDueCard("d1"),
+        makeDueCard("d2"),
+        makeDueCard("d3"),
+      ]);
+
+      const result = await service.startSession({ userId: USER_ID, deckId: DECK_ID });
+
+      expect(reviewItemCount(result.items)).toBe(3);
+    });
+
+    it("does not spend the review budget on new cards", async () => {
+      const { service, cardRepo, deckRepo, userRepo } = makeService();
+      deckRepo.seed(
+        USER_ID,
+        DECK_ID,
+        makeDeck({
+          id: DECK_ID,
+          settings: {
+            shuffleNewCards: false,
+            bidirectional: false,
+            dueCardsNumPerDay: 1,
+            newCardsNumPerDay: 2,
+          },
+        })
+      );
+      userRepo.seed(USER_ID, makeUser({ id: USER_ID }));
+      cardRepo.seed(USER_ID, DECK_ID, [
+        makeDueCard("d1"),
+        makeDueCard("d2"),
+        makeNewCard("n1"),
+        makeNewCard("n2"),
+        makeNewCard("n3"),
+      ]);
+
+      const result = await service.startSession({ userId: USER_ID, deckId: DECK_ID });
+
+      expect(reviewItemCount(result.items)).toBe(1);
+      expect(newItemCount(result.items)).toBe(2);
+    });
+
+    it("reports the clipped review count in dailyStats", async () => {
+      const { service, cardRepo, deckRepo, userRepo } = makeService();
+      deckRepo.seed(
+        USER_ID,
+        DECK_ID,
+        makeDeck({
+          id: DECK_ID,
+          settings: {
+            shuffleNewCards: false,
+            bidirectional: false,
+            dueCardsNumPerDay: 2,
+          },
+        })
+      );
+      userRepo.seed(USER_ID, makeUser({ id: USER_ID }));
+      cardRepo.seed(USER_ID, DECK_ID, [
+        makeDueCard("d1"),
+        makeDueCard("d2"),
+        makeDueCard("d3"),
+      ]);
+
+      const result = await service.startSession({ userId: USER_ID, deckId: DECK_ID });
+
+      // The counter invariant must still hold against the clipped queue.
+      const { newCardsRemaining, dueCardsRemaining, inProgressNewCards, inProgressDueCards } =
+        result.dailyStats;
+      expect(
+        newCardsRemaining + dueCardsRemaining + inProgressNewCards + inProgressDueCards
+      ).toBe(result.items.length);
+      expect(dueCardsRemaining).toBe(2);
+    });
+  });
+
+  describe("new-item budget covers both directions", () => {
+    it("caps the reverse sides of due cards", async () => {
+      // The symptom users saw: turning bidirectional on for an established deck
+      // produced one new reverse item per due card, all at once.
+      const { service, cardRepo, deckRepo, userRepo } = makeService();
+      deckRepo.seed(
+        USER_ID,
+        DECK_ID,
+        makeDeck({
+          id: DECK_ID,
+          settings: {
+            shuffleNewCards: false,
+            bidirectional: true,
+            newCardsNumPerDay: 2,
+          },
+        })
+      );
+      userRepo.seed(USER_ID, makeUser({ id: USER_ID }));
+      cardRepo.seed(USER_ID, DECK_ID, [
+        makeDueCard("d1"),
+        makeDueCard("d2"),
+        makeDueCard("d3"),
+        makeDueCard("d4"),
+        makeDueCard("d5"),
+      ]);
+
+      const result = await service.startSession({ userId: USER_ID, deckId: DECK_ID });
+
+      expect(newItemCount(result.items)).toBe(2);
+    });
+
+    it("shares one budget between forward and reverse new items", async () => {
+      const { service, cardRepo, deckRepo, userRepo } = makeService();
+      deckRepo.seed(
+        USER_ID,
+        DECK_ID,
+        makeDeck({
+          id: DECK_ID,
+          settings: {
+            shuffleNewCards: false,
+            bidirectional: true,
+            newCardsNumPerDay: 4,
+          },
+        })
+      );
+      userRepo.seed(USER_ID, makeUser({ id: USER_ID }));
+      cardRepo.seed(USER_ID, DECK_ID, [
+        makeNewCard("n1"),
+        makeNewCard("n2"),
+        makeNewCard("n3"),
+      ]);
+
+      const result = await service.startSession({ userId: USER_ID, deckId: DECK_ID });
+
+      // 4 item slots = 2 physical cards, each contributing forward + reverse.
+      expect(newItemCount(result.items)).toBe(4);
+    });
+
+    it("leaves no new items when the day's budget is already spent", async () => {
+      const { service, cardRepo, deckRepo, userRepo, statsRepo } = makeService();
+      deckRepo.seed(
+        USER_ID,
+        DECK_ID,
+        makeDeck({
+          id: DECK_ID,
+          settings: {
+            shuffleNewCards: false,
+            bidirectional: true,
+            newCardsNumPerDay: 2,
+          },
+        })
+      );
+      userRepo.seed(USER_ID, makeUser({ id: USER_ID }));
+      cardRepo.seed(USER_ID, DECK_ID, [makeDueCard("d1"), makeDueCard("d2")]);
+      await statsRepo.setDeckDailyStats(
+        USER_ID,
+        DECK_ID,
+        makeDailyStats({ completedNewToday: 2, lastUpdatedStats: new Date() })
+      );
+
+      const result = await service.startSession({ userId: USER_ID, deckId: DECK_ID });
+
+      expect(newItemCount(result.items)).toBe(0);
+    });
+  });
+
+  it("never serves the same card twice in one direction", async () => {
+    const { service, cardRepo, deckRepo, userRepo } = makeService();
+    deckRepo.seed(
+      USER_ID,
+      DECK_ID,
+      makeDeck({
+        id: DECK_ID,
+        settings: { shuffleNewCards: false, bidirectional: true },
+      })
+    );
+    userRepo.seed(USER_ID, makeUser({ id: USER_ID }));
+    cardRepo.seed(USER_ID, DECK_ID, [makeDueCard("d1"), makeNewCard("n1")]);
+
+    const result = await service.startSession({ userId: USER_ID, deckId: DECK_ID });
+
+    const keys = result.items.map((i) => `${i.card.id}:${i.direction}`);
+    expect([...new Set(keys)]).toHaveLength(keys.length);
   });
 });
