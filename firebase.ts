@@ -37,7 +37,11 @@ try {
       storage: any
     ) => any;
   }
-} catch {}
+} catch (error) {
+  // Not fatal: getAuth() below is the fallback. Logged so that losing session
+  // persistence does not look like a mystery when it happens.
+  console.warn("firebase/auth does not expose getReactNativePersistence", error);
+}
 
 // Initialize Firebase
 const app: FirebaseApp = initializeApp(firebaseConfig);
@@ -66,50 +70,59 @@ export const storage: FirebaseStorage = getStorage(app);
 export const db: Firestore = getFirestore(app);
 export { app };
 
-// Connect to emulators only in development mode and only if available
-// Use lazy connection to avoid crashes if emulator isn't running
+/**
+ * Opt-in connection to the local Firebase emulators.
+ *
+ * The switch used to be a hardcoded `const isDev = false`, which made
+ * `connectEmulatorsIfNeeded()` - correctly called from app/_layout.tsx - a
+ * no-op. There was no way to run the app against the emulators at all, so
+ * every manual test wrote to the production backend.
+ *
+ * Enable it per run, never in a build:
+ *   firebase emulators:start --only firestore,functions
+ *   EXPO_PUBLIC_USE_EMULATORS=1 npm run ios:sim
+ *
+ * `EXPO_PUBLIC_EMULATOR_HOST` overrides the host for a physical device on the
+ * same network (the loopback defaults only work in a simulator).
+ */
+const useEmulators =
+  String(Constants.expoConfig?.extra?.EXPO_PUBLIC_USE_EMULATORS ?? "") === "1";
+
+const FIRESTORE_EMULATOR_PORT = 8080;
+const FUNCTIONS_EMULATOR_PORT = 5001;
+
 let emulatorsConnected = false;
 
-const connectToEmulators = () => {
-  if (emulatorsConnected) return;
+const connectToEmulators = (): void => {
+  if (!useEmulators || emulatorsConnected) return;
 
-  // Only connect in development mode
-  const isDev = false;
+  const host =
+    (Constants.expoConfig?.extra?.EXPO_PUBLIC_EMULATOR_HOST as
+      | string
+      | undefined) ?? (Platform.OS === "android" ? "10.0.2.2" : "127.0.0.1");
 
-  if (!isDev) return;
+  // Mark as connected before the calls: connectFirestoreEmulator throws if the
+  // instance has already been used, and retrying would throw every time.
+  emulatorsConnected = true;
 
   try {
-    // Use localhost for iOS simulator, 127.0.0.1 for Android
-    const host = Platform.OS === "ios" ? "localhost" : "127.0.0.1";
-
-    // Connect Firestore emulator
-    try {
-      connectFirestoreEmulator(db, host, 8080);
-    } catch (error: any) {
-      // Already connected or not available - ignore
-      if (!error?.message?.includes("already connected")) {
-        console.log("Firestore emulator not available");
-      }
-    }
-
-    // Connect Functions emulator
-    try {
-      const functions = getFunctions(app, "europe-west1");
-      connectFunctionsEmulator(functions, host, 5001);
-    } catch (error: any) {
-      // Already connected or not available - ignore
-      if (!error?.message?.includes("already connected")) {
-        console.log("Functions emulator not available");
-      }
-    }
-
-    emulatorsConnected = true;
+    connectFirestoreEmulator(db, host, FIRESTORE_EMULATOR_PORT);
+    connectFunctionsEmulator(
+      getFunctions(app, "europe-west1"),
+      host,
+      FUNCTIONS_EMULATOR_PORT
+    );
+    connectStorageEmulator(storage, host, 9199);
+    console.log(`Firebase emulators connected at ${host}`);
   } catch (error) {
-    // Silently fail if emulators aren't available
-    console.log("Emulators not available");
+    // A wrong host or an already-initialised instance must not take the app
+    // down - but it must be loud, because the app is now silently talking to
+    // production while the developer believes otherwise.
+    console.error(
+      "Failed to connect Firebase emulators; falling back to production",
+      error
+    );
   }
 };
 
-// Connect emulators on first use (lazy initialization)
-// Call this when needed, not at module load time
 export const connectEmulatorsIfNeeded = connectToEmulators;

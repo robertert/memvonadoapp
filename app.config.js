@@ -109,6 +109,12 @@ export default {
         process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
       EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID:
         process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+      // Point the app at the local Firebase emulators instead of production.
+      // Set it for a run, never for a build: `EXPO_PUBLIC_USE_EMULATORS=1 npm
+      // run ios:sim`. Before this existed, firebase.ts had a hardcoded
+      // `const isDev = false`, so every manual test hit the production backend.
+      EXPO_PUBLIC_USE_EMULATORS: process.env.EXPO_PUBLIC_USE_EMULATORS,
+      EXPO_PUBLIC_EMULATOR_HOST: process.env.EXPO_PUBLIC_EMULATOR_HOST,
       eas: {
         projectId: "a455ada4-2415-44b3-8533-eaafd438b84c",
       },

@@ -15,7 +15,9 @@
     "functions:serve": "cd functions && npm run serve",
     "functions:deploy": "cd functions && npm run deploy",
     "functions:build": "cd functions && npm run build",
-    "prepare": "cd types && npm run build"
+    "prepare": "cd types && npm run build",
+    "lint": "eslint . --ext .ts,.tsx --max-warnings 275",
+    "lint:fix": "eslint . --ext .ts,.tsx --fix"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -72,13 +74,14 @@
   },
   "devDependencies": {
     "@babel/core": "^7.20.0",
-    "@testing-library/jest-native": "^5.4.3",
-    "@testing-library/react-native": "^12.4.2",
     "@types/jest": "^29.5.8",
     "@types/node": "^20.0.0",
+    "@typescript-eslint/eslint-plugin": "7.18.0",
+    "@typescript-eslint/parser": "7.18.0",
     "babel-plugin-module-resolver": "^5.0.2",
+    "eslint": "8.57.1",
+    "eslint-plugin-react-hooks": "4.6.2",
     "jest": "^29.7.0",
-    "react-test-renderer": "^19.1.0",
     "typescript": "~5.9.2"
   },
   "private": true

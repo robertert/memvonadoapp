@@ -39,8 +39,19 @@ jobs:
         working-directory: functions
         run: npm run sync:types
 
+      # types/ is the source of truth; functions/memvocado-types is a committed
+      # build artifact of it. Nothing used to verify the two matched, so the
+      # backend could be built and tested against older schemas than the app
+      # sends - a runtime invalid-argument visible only in production.
+      - name: Verify the vendored types match types/
+        working-directory: functions
+        run: npm run verify:types
+
       - name: Typecheck (app)
         run: npm run type-check
+
+      - name: Lint (app)
+        run: npm run lint
 
       - name: Lint (functions)
         working-directory: functions
@@ -93,3 +104,10 @@ jobs:
       - name: Integration tests
         working-directory: functions
         run: npm run test:integration
+
+      # firestore.rules had no test at all, and read `allow read, write: if true`
+      # for every document. This suite runs the committed rules file through the
+      # emulator as an ordinary client, with and without a token.
+      - name: Firestore rules tests
+        working-directory: functions
+        run: npm run test:rules

@@ -17,6 +17,9 @@ module.exports = {
       "<rootDir>/__mocks__/react-native-reanimated.js",
     "^react-native-gesture-handler$":
       "<rootDir>/__mocks__/react-native-gesture-handler.js",
+    // Native module; cannot load under testEnvironment: node.
+    "^@react-native-async-storage/async-storage$":
+      "<rootDir>/__mocks__/async-storage.js",
   },
   // Don't run backend integration tests from the root runner
   testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/functions/"],
