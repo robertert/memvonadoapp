@@ -57,7 +57,6 @@ jest.mock("../../../src/services/RankingService", () => ({
       totalMembers: null,
     }),
     getFollowingRankings: jest.fn().mockResolvedValue({ rankings: [] }),
-    assignUserToGroup: jest.fn().mockResolvedValue({ success: true, groupId: "group-1" }),
   })),
 }));
 
@@ -88,50 +87,82 @@ beforeEach(() => {
   });
 });
 
+const CALLER = { uid: "caller-uid" };
+
+/** A signed-in request; the ranking actions are per-user and require one. */
+function req(data: unknown = {}) {
+  return { auth: CALLER, data };
+}
+
 // ── getLeaderboard ────────────────────────────────────────────────────────────
 
 describe("getLeaderboard handler", () => {
-  it("throws invalid-argument when userId is missing", async () => {
+  it("rejects an anonymous caller", async () => {
+    // Had no auth check at all, and read the ranking of whatever userId the
+    // payload named.
     await expect(
       (getLeaderboard as Function)({ auth: null, data: {} })
-    ).rejects.toMatchObject({ code: "invalid-argument" });
+    ).rejects.toMatchObject({ code: "unauthenticated" });
   });
 
-  it("calls rankingService and returns result for valid request", async () => {
-    const result = await (getLeaderboard as Function)({
-      auth: null,
-      data: { userId: "u1" },
-    });
+  it("reads the caller's own leaderboard", async () => {
+    const result = await (getLeaderboard as Function)(req());
 
-    expect(rankingMock.getLeaderboard).toHaveBeenCalledWith("u1", undefined);
+    expect(rankingMock.getLeaderboard).toHaveBeenCalledWith(
+      CALLER.uid,
+      undefined
+    );
     expect(result).toBeDefined();
+  });
+
+  it("forwards an explicit seasonId", async () => {
+    await (getLeaderboard as Function)(req({ seasonId: "season-9" }));
+
+    expect(rankingMock.getLeaderboard).toHaveBeenCalledWith(
+      CALLER.uid,
+      "season-9"
+    );
+  });
+
+  it("rejects an injected userId", async () => {
+    await expect(
+      (getLeaderboard as Function)(req({ userId: "someone-else" }))
+    ).rejects.toMatchObject({ code: "invalid-argument" });
+    expect(rankingMock.getLeaderboard).not.toHaveBeenCalled();
   });
 
   it("maps service error to internal HttpsError", async () => {
     rankingMock.getLeaderboard.mockRejectedValueOnce(new Error("DB error"));
 
-    await expect(
-      (getLeaderboard as Function)({ auth: null, data: { userId: "u1" } })
-    ).rejects.toMatchObject({ code: "internal" });
+    await expect((getLeaderboard as Function)(req())).rejects.toMatchObject({
+      code: "internal",
+    });
   });
 });
 
 // ── getUserRanking ────────────────────────────────────────────────────────────
 
 describe("getUserRanking handler", () => {
-  it("throws invalid-argument when userId is missing", async () => {
+  it("rejects an anonymous caller", async () => {
     await expect(
       (getUserRanking as Function)({ auth: null, data: {} })
-    ).rejects.toMatchObject({ code: "invalid-argument" });
+    ).rejects.toMatchObject({ code: "unauthenticated" });
   });
 
-  it("returns user ranking for valid request", async () => {
-    const result = await (getUserRanking as Function)({
-      auth: null,
-      data: { userId: "u1" },
-    });
+  it("returns the caller's own ranking", async () => {
+    const result = await (getUserRanking as Function)(req());
 
-    expect(rankingMock.getUserRanking).toHaveBeenCalledWith("u1", undefined);
+    expect(rankingMock.getUserRanking).toHaveBeenCalledWith(
+      CALLER.uid,
+      undefined
+    );
     expect(result).toBeDefined();
+  });
+
+  it("rejects an injected userId", async () => {
+    await expect(
+      (getUserRanking as Function)(req({ userId: "someone-else" }))
+    ).rejects.toMatchObject({ code: "invalid-argument" });
+    expect(rankingMock.getUserRanking).not.toHaveBeenCalled();
   });
 });

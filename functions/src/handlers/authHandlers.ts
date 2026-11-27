@@ -12,6 +12,7 @@ import {
 import { FirestoreUserRepository } from "../repositories/firestore/FirestoreUserRepository";
 import { AuthService } from "../services/AuthService";
 import { createDispatcher } from "../utils/dispatch";
+import { requireAuth } from "../utils/auth";
 
 const userRepo = new FirestoreUserRepository();
 const authService = new AuthService(userRepo);
@@ -51,6 +52,8 @@ export const ensureUserDocument = async (request: CallableRequest) => {
 };
 
 export const checkUsernameAvailability = async (request: CallableRequest) => {
+  requireAuth(request);
+
   const parsed = CheckUsernameAvailabilityRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", {

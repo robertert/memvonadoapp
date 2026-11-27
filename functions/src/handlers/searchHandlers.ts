@@ -12,6 +12,7 @@ import { FirestoreDeckRepository } from "../repositories/firestore/FirestoreDeck
 import { FirestoreUserRepository } from "../repositories/firestore/FirestoreUserRepository";
 import { SearchService } from "../services/SearchService";
 import { createDispatcher } from "../utils/dispatch";
+import { requireAuth } from "../utils/auth";
 
 const deckRepo = new FirestoreDeckRepository();
 const userRepo = new FirestoreUserRepository();
@@ -25,12 +26,16 @@ const handleZodError = (error: unknown, context: string) => {
 };
 
 export const searchDecks = async (request: CallableRequest) => {
+  // The search is logged against the caller, so a client-supplied userId let
+  // anyone write entries into another user's search history.
+  const userId = requireAuth(request);
+
   const parsed = SearchDecksRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
   }
 
-  const { searchText, filters, userId, limit = 20 } = parsed.data;
+  const { searchText, filters, limit = 20 } = parsed.data;
 
   if (!searchText && !filters) {
     throw new HttpsError("invalid-argument", "Search text or filters required");
@@ -50,12 +55,12 @@ export const searchDecks = async (request: CallableRequest) => {
 };
 
 export const getSearchLogs = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const parsed = GetSearchLogsRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
   }
-
-  const { userId } = parsed.data;
 
   try {
     const logs = await searchService.getSearchLogs(userId);

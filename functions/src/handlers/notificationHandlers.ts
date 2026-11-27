@@ -1,20 +1,15 @@
 import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { createDispatcher } from "../utils/dispatch";
+import { requireAuth } from "../utils/auth";
 import * as logger from "firebase-functions/logger";
 import { z } from "zod";
 import { UserSchema } from "memvocado-types";
 import {
   GetNotificationsRequestSchema,
   MarkNotificationReadRequestSchema,
-  CreateNotificationRequestSchema,
-  NotifyStreakBrokenRequestSchema,
-  NotifySeasonEndRequestSchema,
   GetNotificationsResponseSchema,
   MarkNotificationReadResponseSchema,
-  CreateNotificationResponseSchema,
-  NotifyStreakBrokenResponseSchema,
-  NotifySeasonEndResponseSchema,
 } from "memvocado-types/schemas/api/notification";
 import { serializeTimestamps } from "../utils/serialization";
 import { FirestoreNotificationRepository } from "../repositories/firestore/FirestoreNotificationRepository";
@@ -31,12 +26,14 @@ const handleZodError = (error: unknown, context: string) => {
 };
 
 export const getNotifications = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const parsed = GetNotificationsRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
   }
 
-  const { userId, limit = 50 } = parsed.data;
+  const { limit = 50 } = parsed.data;
 
   try {
     const notifications = await notifService.getNotifications(userId, limit);
@@ -52,12 +49,14 @@ export const getNotifications = async (request: CallableRequest) => {
 };
 
 export const markNotificationRead = async (request: CallableRequest) => {
+  const userId = requireAuth(request);
+
   const parsed = MarkNotificationReadRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
   }
 
-  const { userId, notificationId } = parsed.data;
+  const { notificationId } = parsed.data;
 
   try {
     await notifService.markRead(userId, notificationId);
@@ -72,76 +71,6 @@ export const markNotificationRead = async (request: CallableRequest) => {
       throw new HttpsError("not-found", "Notification not found");
     }
     throw new HttpsError("internal", "Failed to mark notification as read");
-  }
-};
-
-export const createNotification = async (request: CallableRequest) => {
-  const parsed = CreateNotificationRequestSchema.safeParse(request.data || {});
-  if (!parsed.success) {
-    throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
-  }
-
-  const { userId, notification } = parsed.data;
-
-  try {
-    const notifId = await notifService.create(userId, {
-      title: notification.title,
-      body: notification.body,
-      type: notification.type || "info",
-      linkTo: notification.linkTo || null,
-    });
-
-    const rawResponse = { success: true, notificationId: notifId };
-    CreateNotificationResponseSchema.parse(rawResponse);
-    return serializeTimestamps(rawResponse);
-  } catch (error) {
-    logger.error("Error creating notification", error);
-    handleZodError(error, "createNotification");
-    if (error instanceof HttpsError) throw error;
-    throw new HttpsError("internal", "Failed to create notification");
-  }
-};
-
-export const notifyStreakBroken = async (request: CallableRequest) => {
-  const parsed = NotifyStreakBrokenRequestSchema.safeParse(request.data || {});
-  if (!parsed.success) {
-    throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
-  }
-
-  const { userId } = parsed.data;
-
-  try {
-    await notifService.notifyStreakBroken(userId);
-    const rawResponse = { success: true };
-    NotifyStreakBrokenResponseSchema.parse(rawResponse);
-    return serializeTimestamps(rawResponse);
-  } catch (error) {
-    logger.error("Error creating streak broken notification", error);
-    handleZodError(error, "notifyStreakBroken");
-    if (error instanceof HttpsError) throw error;
-    throw new HttpsError("internal", "Failed to create streak broken notification");
-  }
-};
-
-export const notifySeasonEnd = async (request: CallableRequest) => {
-  const parsed = NotifySeasonEndRequestSchema.safeParse(request.data || {});
-  if (!parsed.success) {
-    throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
-  }
-
-  const { userId, seasonId, finalPosition, leagueNumber } = parsed.data;
-
-  try {
-    await notifService.notifySeasonEnd({ userId, finalPosition, leagueNumber });
-    logger.info("Season end notification created", { userId, seasonId, finalPosition });
-    const rawResponse = { success: true };
-    NotifySeasonEndResponseSchema.parse(rawResponse);
-    return serializeTimestamps(rawResponse);
-  } catch (error) {
-    logger.error("Error creating season end notification", error);
-    handleZodError(error, "notifySeasonEnd");
-    if (error instanceof HttpsError) throw error;
-    throw new HttpsError("internal", "Failed to create season end notification");
   }
 };
 
@@ -171,4 +100,4 @@ export const onLeagueAdvance = onDocumentWritten("users/{userId}", async (event)
   }
 });
 
-export const notificationApi = onCall(createDispatcher("notificationApi", { getNotifications, markNotificationRead, createNotification, notifyStreakBroken, notifySeasonEnd }));
+export const notificationApi = onCall(createDispatcher("notificationApi", { getNotifications, markNotificationRead }));

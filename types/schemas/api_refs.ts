@@ -23,30 +23,3 @@ export const SuccessResponseSchema = z.object({
 
 export type SuccessResponse = z.infer<typeof SuccessResponseSchema>;
 
-// ============================================================================
-// Social Functions
-// ============================================================================
-
-export const GetFriendsStreaksRequestSchema = z
-  .object({
-    userId: z.string(),
-  })
-  .strict();
-
-export type GetFriendsStreaksRequest = z.infer<
-  typeof GetFriendsStreaksRequestSchema
->;
-
-export const GetFriendsStreaksResponseSchema = z.object({
-  friendsStreaks: z.array(
-    z.object({
-      userId: z.string(),
-      name: z.string(),
-      streak: z.number(),
-    })
-  ),
-});
-
-export type GetFriendsStreaksResponse = z.infer<
-  typeof GetFriendsStreaksResponseSchema
->;

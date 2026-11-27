@@ -15,6 +15,7 @@ import {
 import { serializeTimestamps } from "../utils/serialization";
 import { FileProcessingService } from "../services/FileProcessingService";
 import { createDispatcher } from "../utils/dispatch";
+import { requireAuth } from "../utils/auth";
 
 const fileProcessingService = new FileProcessingService();
 
@@ -51,13 +52,11 @@ export const processFile = async (request: CallableRequest) => {
   };
 
 export const scanDocument = async (request: CallableRequest) => {
+    requireAuth(request);
+
     const parsed = ScanDocumentRequestSchema.safeParse(request.data || {});
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
-    }
-
-    if (!request.auth) {
-      throw new HttpsError("unauthenticated", "Authentication required");
     }
 
     const { storagePath, mimeType } = parsed.data;
@@ -73,13 +72,11 @@ export const scanDocument = async (request: CallableRequest) => {
   };
 
 export const extractTextFromImage = async (request: CallableRequest) => {
+    const userId = requireAuth(request);
+
     const parsed = ExtractTextFromImageRequestSchema.safeParse(request.data || {});
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });
-    }
-
-    if (!request.auth) {
-      throw new HttpsError("unauthenticated", "Authentication required");
     }
 
     const { storagePath, mimeType } = parsed.data;
@@ -87,7 +84,7 @@ export const extractTextFromImage = async (request: CallableRequest) => {
     try {
       const result = await fileProcessingService.extractTextFromImage({ storagePath, mimeType });
 
-      logger.info("OCR extraction", { userId: request.auth.uid, success: result.success });
+      logger.info("OCR extraction", { userId, success: result.success });
 
       const validated = ExtractTextFromImageResponseSchema.parse(result);
       return serializeTimestamps(validated);

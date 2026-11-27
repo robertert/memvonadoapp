@@ -10,17 +10,12 @@ export const SearchDecksRequestSchema = z
   .object({
     searchText: z.string().optional(),
     filters: SearchFiltersSchema.optional(),
-    userId: z.string().optional(),
     limit: z.number().int().min(1).max(100).optional(),
   })
   .strict();
 export type SearchDecksRequest = z.infer<typeof SearchDecksRequestSchema>;
 
-export const GetSearchLogsRequestSchema = z
-  .object({
-    userId: z.string(),
-  })
-  .strict();
+export const GetSearchLogsRequestSchema = z.object({}).strict();
 export type GetSearchLogsRequest = z.infer<typeof GetSearchLogsRequestSchema>;
 
 // ===========================

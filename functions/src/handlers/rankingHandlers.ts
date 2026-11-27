@@ -5,21 +5,24 @@ import {
   GetLeaderboardRequestSchema,
   GetUserRankingRequestSchema,
   GetFollowingRankingsRequestSchema,
-  AssignUserToGroupRequestSchema,
   GetLeaderboardResponseSchema,
   GetUserRankingResponseSchema,
   GetFollowingRankingsResponseSchema,
-  AssignUserToGroupResponseSchema,
 } from "memvocado-types";
 import { FirestoreRankingRepository } from "../repositories/firestore/FirestoreRankingRepository";
 import { RankingService } from "../services/RankingService";
 import { serializeTimestamps } from "../utils/serialization";
 import { createDispatcher } from "../utils/dispatch";
+import { requireAuth } from "../utils/auth";
 
 const rankingRepo = new FirestoreRankingRepository();
 const rankingService = new RankingService(rankingRepo);
 
 export const getLeaderboard = async (request: CallableRequest) => {
+    // Had no auth check at all and read the ranking of whatever userId the
+    // payload named.
+    const userId = requireAuth(request);
+
     const parsed = GetLeaderboardRequestSchema.safeParse(request.data || {});
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Invalid request data", {
@@ -27,7 +30,7 @@ export const getLeaderboard = async (request: CallableRequest) => {
       });
     }
 
-    const { userId, seasonId } = parsed.data;
+    const { seasonId } = parsed.data;
 
     try {
       const result = await rankingService.getLeaderboard(userId, seasonId);
@@ -44,6 +47,8 @@ export const getLeaderboard = async (request: CallableRequest) => {
   };
 
 export const getUserRanking = async (request: CallableRequest) => {
+    const userId = requireAuth(request);
+
     const parsed = GetUserRankingRequestSchema.safeParse(request.data || {});
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Invalid request data", {
@@ -51,7 +56,7 @@ export const getUserRanking = async (request: CallableRequest) => {
       });
     }
 
-    const { userId, seasonId } = parsed.data;
+    const { seasonId } = parsed.data;
 
     try {
       const result = await rankingService.getUserRanking(userId, seasonId);
@@ -68,6 +73,8 @@ export const getUserRanking = async (request: CallableRequest) => {
   };
 
 export const getFollowingRankings = async (request: CallableRequest) => {
+    const userId = requireAuth(request);
+
     const parsed = GetFollowingRankingsRequestSchema.safeParse(
       request.data || {}
     );
@@ -77,7 +84,7 @@ export const getFollowingRankings = async (request: CallableRequest) => {
       });
     }
 
-    const { userId, seasonId } = parsed.data;
+    const { seasonId } = parsed.data;
 
     try {
       const result = await rankingService.getFollowingRankings(
@@ -96,35 +103,4 @@ export const getFollowingRankings = async (request: CallableRequest) => {
     }
   };
 
-export const assignUserToGroup = async (request: CallableRequest) => {
-    const parsed = AssignUserToGroupRequestSchema.safeParse(
-      request.data || {}
-    );
-    if (!parsed.success) {
-      logger.error("Invalid request data", { issues: parsed.error.issues });
-      throw new HttpsError("invalid-argument", "Invalid request data", {
-        issues: parsed.error.issues,
-      });
-    }
-
-    const { userId, leagueNumber, seasonId } = parsed.data;
-
-    try {
-      const result = await rankingService.assignUserToGroup(
-        userId,
-        leagueNumber,
-        seasonId
-      );
-      AssignUserToGroupResponseSchema.parse(result);
-      return serializeTimestamps(result);
-    } catch (error) {
-      logger.error("Error assigning user to group", error);
-      if (error instanceof z.ZodError) {
-        throw new HttpsError("internal", "Invalid response format");
-      }
-      if (error instanceof HttpsError) throw error;
-      throw new HttpsError("internal", "Failed to assign user to group");
-    }
-  };
-
-export const rankingApi = onCall(createDispatcher("rankingApi", { getLeaderboard, getUserRanking, getFollowingRankings, assignUserToGroup }));
+export const rankingApi = onCall(createDispatcher("rankingApi", { getLeaderboard, getUserRanking, getFollowingRankings }));

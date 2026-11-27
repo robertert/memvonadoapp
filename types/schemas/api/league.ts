@@ -13,22 +13,11 @@ export type GetLeagueInfoRequest = z.infer<typeof GetLeagueInfoRequestSchema>;
 
 export const GetUserGroupRequestSchema = z
   .object({
-    userId: z.string(),
     seasonId: z.string().optional(),
   })
   .strict();
 export type GetUserGroupRequest = z.infer<typeof GetUserGroupRequestSchema>;
 
-export const UpdateUserLeagueRequestSchema = z
-  .object({
-    userId: z.string(),
-    newLeague: z.number().int().min(1).max(15),
-    seasonId: z.string().optional(),
-  })
-  .strict();
-export type UpdateUserLeagueRequest = z.infer<
-  typeof UpdateUserLeagueRequestSchema
->;
 
 // ===========================
 // League response schemas

@@ -1,9 +1,35 @@
 rules_version = '2';
 
+// Model dostępu: klient czyta wyłącznie swój własny dokument użytkownika,
+// a cały pozostały ruch idzie przez Cloud Functions, gdzie autoryzację robi
+// `requireAuth` (functions/src/utils/auth.ts) i reguły biznesowe w serwisach.
+//
+// Przed poprawką cały plik brzmiał `allow read, write: if true`, czyli pełny
+// odczyt i zapis całej bazy dla każdego, kto wydobędzie klucz API z IPA - a ten
+// jest wbudowany w aplikację (firebase.ts). Reguły nie miały żadnego testu,
+// więc nic tego nie odnotowało.
+//
+// Testy: functions/__tests__/rules/firestore.rules.test.ts (`npm run test:rules`
+// w katalogu functions/). Każda zmiana tutaj musi być tam odzwierciedlona.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Jedyny bezpośredni odczyt z klienta, jakiego potrzebuje aplikacja:
+    // `store/auth.tsx` czyta users/{uid}, żeby rozstrzygnąć stan onboardingu.
+    //
+    // Tylko `get`, nie `list`: zapytanie po kolekcji pozwalałoby wyliczać konta,
+    // a dokładnie to robił ekran resetu hasła - niezalogowanym zapytaniem
+    // `where("email", "==", ...)`, czyli oracle'em "czy ten e-mail ma konto".
+    match /users/{userId} {
+      allow get: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Zapis z klienta nie jest dozwolony nigdzie - łącznie z własnym
+    // dokumentem. Każdy zapis w aplikacji przechodzi przez callable, który
+    // waliduje payload schematem i wymusza uprawnienia; otwarta ścieżka
+    // kliencka omijałaby jedno i drugie.
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }

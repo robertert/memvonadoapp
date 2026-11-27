@@ -4,7 +4,6 @@ import { z } from "zod";
 import {
   GetLeagueInfoRequestSchema,
   GetUserGroupRequestSchema,
-  UpdateUserLeagueRequestSchema,
 } from "memvocado-types/schemas/api/league";
 import {
   GetLeagueInfoResponseSchema,
@@ -15,11 +14,14 @@ import { FirestoreLeagueRepository } from "../repositories/firestore/FirestoreLe
 import { LeagueService } from "../services/LeagueService";
 import { serializeTimestamps } from "../utils/serialization";
 import { createDispatcher } from "../utils/dispatch";
+import { requireAuth } from "../utils/auth";
 
 const leagueRepo = new FirestoreLeagueRepository();
 const leagueService = new LeagueService(leagueRepo);
 
 export const getLeagueInfo = async (request: CallableRequest) => {
+    requireAuth(request);
+
     const parsed = GetLeagueInfoRequestSchema.safeParse(request.data);
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Invalid request data", {
@@ -43,7 +45,9 @@ export const getLeagueInfo = async (request: CallableRequest) => {
     }
   };
 
-export const getAllLeaguesInfo = async () => {
+export const getAllLeaguesInfo = async (request: CallableRequest) => {
+    requireAuth(request);
+
     try {
       const result = leagueService.getAllLeaguesInfo();
       GetAllLeaguesInfoResponseSchema.parse(result);
@@ -59,9 +63,9 @@ export const getAllLeaguesInfo = async () => {
   };
 
 export const getUserGroup = async (request: CallableRequest) => {
-    if (!request.auth?.uid) {
-      throw new HttpsError("unauthenticated", "Authentication required");
-    }
+    // Was: authenticated but not authorized - it checked that *somebody* was
+    // signed in and then read the group of whatever userId the payload named.
+    const userId = requireAuth(request);
 
     const parsed = GetUserGroupRequestSchema.safeParse(request.data);
     if (!parsed.success) {
@@ -70,7 +74,7 @@ export const getUserGroup = async (request: CallableRequest) => {
       });
     }
 
-    const { userId, seasonId } = parsed.data;
+    const { seasonId } = parsed.data;
 
     try {
       const result = await leagueService.getUserGroup(userId, seasonId);
@@ -86,32 +90,4 @@ export const getUserGroup = async (request: CallableRequest) => {
     }
   };
 
-export const updateUserLeague = async (request: CallableRequest) => {
-    if (!request.auth?.uid) {
-      throw new HttpsError("unauthenticated", "Authentication required");
-    }
-
-    const parsed = UpdateUserLeagueRequestSchema.safeParse(request.data);
-    if (!parsed.success) {
-      throw new HttpsError("invalid-argument", "Invalid request data", {
-        issues: parsed.error.issues,
-      });
-    }
-
-    const { userId, newLeague, seasonId } = parsed.data;
-
-    try {
-      const result = await leagueService.updateUserLeague(
-        userId,
-        newLeague,
-        seasonId
-      );
-      return serializeTimestamps(result);
-    } catch (error) {
-      logger.error("Error updating user league", error);
-      if (error instanceof HttpsError) throw error;
-      throw new HttpsError("internal", "Failed to update user league");
-    }
-  };
-
-export const leagueApi = onCall(createDispatcher("leagueApi", { getLeagueInfo, getAllLeaguesInfo, getUserGroup, updateUserLeague }));
+export const leagueApi = onCall(createDispatcher("leagueApi", { getLeagueInfo, getAllLeaguesInfo, getUserGroup }));

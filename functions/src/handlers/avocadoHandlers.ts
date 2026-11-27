@@ -12,6 +12,7 @@ import { serializeTimestamps } from "../utils/serialization";
 import { FirestoreAvocadoRepository } from "../repositories/firestore/FirestoreAvocadoRepository";
 import { AvocadoService } from "../services/AvocadoService";
 import { createDispatcher } from "../utils/dispatch";
+import { requireAuth } from "../utils/auth";
 
 const avocadoRepo = new FirestoreAvocadoRepository();
 const avocadoService = new AvocadoService(avocadoRepo);
@@ -101,6 +102,8 @@ export const harvestAvocado = async (request: CallableRequest) => {
 };
 
 export const getAvocadoConfig = async (request: CallableRequest) => {
+  requireAuth(request);
+
   const parsed = GetAvocadoConfigRequestSchema.safeParse(request.data || {});
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Invalid request data", { issues: parsed.error.issues });

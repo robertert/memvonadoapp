@@ -7,7 +7,6 @@ import { NotificationSchema } from "../index";
 
 export const GetNotificationsRequestSchema = z
   .object({
-    userId: z.string(),
     limit: z.number().int().min(1).max(200).optional(),
   })
   .strict();
@@ -17,47 +16,11 @@ export type GetNotificationsRequest = z.infer<
 
 export const MarkNotificationReadRequestSchema = z
   .object({
-    userId: z.string(),
     notificationId: z.string(),
   })
   .strict();
 export type MarkNotificationReadRequest = z.infer<
   typeof MarkNotificationReadRequestSchema
->;
-
-export const CreateNotificationRequestSchema = z
-  .object({
-    userId: z.string(),
-    notification: NotificationSchema.omit({
-      createdAt: true,
-      readAt: true,
-      id: true,
-    }),
-  })
-  .strict();
-export type CreateNotificationRequest = z.infer<
-  typeof CreateNotificationRequestSchema
->;
-
-export const NotifyStreakBrokenRequestSchema = z
-  .object({
-    userId: z.string(),
-  })
-  .strict();
-export type NotifyStreakBrokenRequest = z.infer<
-  typeof NotifyStreakBrokenRequestSchema
->;
-
-export const NotifySeasonEndRequestSchema = z
-  .object({
-    userId: z.string(),
-    seasonId: z.string(),
-    finalPosition: z.number().int().optional(),
-    leagueNumber: z.number().int().optional(),
-  })
-  .strict();
-export type NotifySeasonEndRequest = z.infer<
-  typeof NotifySeasonEndRequestSchema
 >;
 
 // ===========================

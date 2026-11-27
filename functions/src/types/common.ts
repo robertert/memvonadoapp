@@ -134,7 +134,6 @@ export {
   SyncDeckCardsResponseSchema,
   UpdateCardContentResponseSchema,
   GetSearchLogsResponseSchema,
-  GetFriendsStreaksResponseSchema,
   GetLeaderboardResponseSchema,
   GetUserRankingResponseSchema,
   GetFollowingRankingsResponseSchema,

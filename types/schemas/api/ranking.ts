@@ -7,7 +7,6 @@ import { TimestampSchema } from "../base";
 
 export const GetLeaderboardRequestSchema = z
   .object({
-    userId: z.string(),
     seasonId: z.string().optional(),
   })
   .strict();
@@ -15,7 +14,6 @@ export type GetLeaderboardRequest = z.infer<typeof GetLeaderboardRequestSchema>;
 
 export const GetUserRankingRequestSchema = z
   .object({
-    userId: z.string(),
     seasonId: z.string().optional(),
   })
   .strict();
@@ -23,23 +21,11 @@ export type GetUserRankingRequest = z.infer<typeof GetUserRankingRequestSchema>;
 
 export const GetFollowingRankingsRequestSchema = z
   .object({
-    userId: z.string(),
     seasonId: z.string().optional(),
   })
   .strict();
 export type GetFollowingRankingsRequest = z.infer<
   typeof GetFollowingRankingsRequestSchema
->;
-
-export const AssignUserToGroupRequestSchema = z
-  .object({
-    userId: z.string(),
-    leagueNumber: z.number().int().min(1).max(15),
-    seasonId: z.string(),
-  })
-  .strict();
-export type AssignUserToGroupRequest = z.infer<
-  typeof AssignUserToGroupRequestSchema
 >;
 
 // ===========================

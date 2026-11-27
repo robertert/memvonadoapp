@@ -47,12 +47,11 @@ jest.mock("../../../src/services/LeagueService", () => ({
     }),
     getAllLeaguesInfo: jest.fn().mockReturnValue({ leagues: [] }),
     getUserGroup: jest.fn().mockResolvedValue({ groupId: "g1", members: [] }),
-    updateUserLeague: jest.fn().mockResolvedValue({ updated: true }),
   })),
 }));
 
 import { LeagueService } from "../../../src/services/LeagueService";
-import { getLeagueInfo, updateUserLeague } from "../../../src/handlers/leagueHandlers";
+import { getLeagueInfo } from "../../../src/handlers/leagueHandlers";
 
 let leagueMock: Record<string, jest.Mock>;
 
@@ -65,7 +64,6 @@ beforeEach(() => {
   leagueMock.getLeagueInfo.mockReturnValue({
     league: { id: 1, name: "Liga 1", color: "#8D8D8D", description: "Startowa liga" },
   });
-  leagueMock.updateUserLeague.mockResolvedValue({ updated: true });
 });
 
 function makeAuth(uid = "user-1") {
@@ -75,15 +73,23 @@ function makeAuth(uid = "user-1") {
 // ── getLeagueInfo ─────────────────────────────────────────────────────────────
 
 describe("getLeagueInfo handler", () => {
-  it("throws invalid-argument when leagueNumber is missing", async () => {
+  it("rejects an anonymous caller before validating", async () => {
+    // League metadata is not per-user, but it is not public either: the app
+    // only ever reads it while signed in.
     await expect(
       (getLeagueInfo as Function)({ auth: null, data: {} })
+    ).rejects.toMatchObject({ code: "unauthenticated" });
+  });
+
+  it("throws invalid-argument when leagueNumber is missing", async () => {
+    await expect(
+      (getLeagueInfo as Function)({ auth: makeAuth(), data: {} })
     ).rejects.toMatchObject({ code: "invalid-argument" });
   });
 
   it("returns league info for valid request", async () => {
     const result = await (getLeagueInfo as Function)({
-      auth: null,
+      auth: makeAuth(),
       data: { leagueNumber: 1 },
     });
 
@@ -92,42 +98,3 @@ describe("getLeagueInfo handler", () => {
   });
 });
 
-// ── updateUserLeague ──────────────────────────────────────────────────────────
-
-describe("updateUserLeague handler", () => {
-  it("throws unauthenticated when auth is missing", async () => {
-    await expect(
-      (updateUserLeague as Function)({
-        auth: null,
-        data: { userId: "u1", newLeague: 2 },
-      })
-    ).rejects.toMatchObject({ code: "unauthenticated" });
-  });
-
-  it("throws invalid-argument when required fields are missing", async () => {
-    await expect(
-      (updateUserLeague as Function)({ auth: makeAuth(), data: {} })
-    ).rejects.toMatchObject({ code: "invalid-argument" });
-  });
-
-  it("calls leagueService and returns result for valid request", async () => {
-    const result = await (updateUserLeague as Function)({
-      auth: makeAuth(),
-      data: { userId: "u1", newLeague: 2 },
-    });
-
-    expect(leagueMock.updateUserLeague).toHaveBeenCalledTimes(1);
-    expect(result).toBeDefined();
-  });
-
-  it("maps service error to internal HttpsError", async () => {
-    leagueMock.updateUserLeague.mockRejectedValueOnce(new Error("failed"));
-
-    await expect(
-      (updateUserLeague as Function)({
-        auth: makeAuth(),
-        data: { userId: "u1", newLeague: 2 },
-      })
-    ).rejects.toMatchObject({ code: "internal" });
-  });
-});

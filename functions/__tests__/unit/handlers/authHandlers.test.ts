@@ -131,9 +131,17 @@ describe("ensureUserDocument handler", () => {
 // ── checkUsernameAvailability ─────────────────────────────────────────────────
 
 describe("checkUsernameAvailability handler", () => {
-  it("throws invalid-argument when username field is missing", async () => {
+  it("rejects an anonymous caller before validating", async () => {
+    // Onboarding runs after sign-up, so the caller is always signed in here.
+    // Leaving it open made the username table probeable by anyone.
     await expect(
       (checkUsernameAvailability as Function)({ auth: null, data: {} })
+    ).rejects.toMatchObject({ code: "unauthenticated" });
+  });
+
+  it("throws invalid-argument when username field is missing", async () => {
+    await expect(
+      (checkUsernameAvailability as Function)({ auth: makeAuth(), data: {} })
     ).rejects.toMatchObject({ code: "invalid-argument" });
   });
 
@@ -141,7 +149,7 @@ describe("checkUsernameAvailability handler", () => {
     authMock.checkUsernameAvailability.mockResolvedValueOnce({ isAvailable: false });
 
     const result = await (checkUsernameAvailability as Function)({
-      auth: null,
+      auth: makeAuth(),
       data: { username: "taken_user" },
     });
 

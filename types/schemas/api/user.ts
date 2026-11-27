@@ -27,9 +27,15 @@ export type UpdateUserStreakOnLoginRequest = z.infer<
   typeof UpdateUserStreakOnLoginRequestSchema
 >;
 
+/**
+ * `targetUserId` oznacza *innego* użytkownika, nie wołającego - wołający jest
+ * brany z tokena. Podany obcy identyfikator zwraca wyłącznie publiczne talie
+ * tej osoby; wcześniej handler zwracał wszystkie, a ekran publicznego profilu
+ * odfiltrowywał prywatne dopiero po ich pobraniu.
+ */
 export const GetUserDecksRequestSchema = z
   .object({
-    userId: z.string(),
+    targetUserId: z.string().optional(),
   })
   .strict();
 
@@ -37,7 +43,6 @@ export type GetUserDecksRequest = z.infer<typeof GetUserDecksRequestSchema>;
 
 export const UpdateCardProgressRequestSchema = z
   .object({
-    userId: z.string(),
     deckId: z.string(),
     card: CardSchema,
     // scheduledTime w ms (client time, offset od „teraz”)
@@ -51,11 +56,7 @@ export type UpdateCardProgressRequest = z.infer<
   typeof UpdateCardProgressRequestSchema
 >;
 
-export const GetUserProgressRequestSchema = z
-  .object({
-    userId: z.string(),
-  })
-  .strict();
+export const GetUserProgressRequestSchema = z.object({}).strict();
 
 export type GetUserProgressRequest = z.infer<
   typeof GetUserProgressRequestSchema
@@ -70,27 +71,20 @@ export const UndoCardRequestSchema = z
   .strict();
 export type UndoCardRequest = z.infer<typeof UndoCardRequestSchema>;
 
-export const GetUserSettingsRequestSchema = z
-  .object({
-    userId: z.string(),
-  })
-  .strict();
+export const GetUserSettingsRequestSchema = z.object({}).strict();
 
 export type GetUserSettingsRequest = z.infer<
   typeof GetUserSettingsRequestSchema
 >;
 
-export const GetUserProfileRequestSchema = z
-  .object({
-    userId: z.string(),
-  })
-  .strict();
+export const GetUserProfileRequestSchema = z.object({}).strict();
 
 export type GetUserProfileRequest = z.infer<typeof GetUserProfileRequestSchema>;
 
+/** `targetUserId` jak w GetUserDecksRequestSchema: cel, nie wołający. */
 export const GetUserActivityHeatmapRequestSchema = z
   .object({
-    userId: z.string(),
+    targetUserId: z.string().optional(),
     weeks: z.number().int().positive().optional(),
   })
   .strict();
@@ -99,26 +93,12 @@ export type GetUserActivityHeatmapRequest = z.infer<
   typeof GetUserActivityHeatmapRequestSchema
 >;
 
-export const GetUserAwardsRequestSchema = z
-  .object({
-    userId: z.string(),
-  })
-  .strict();
+export const GetUserAwardsRequestSchema = z.object({}).strict();
 
 export type GetUserAwardsRequest = z.infer<typeof GetUserAwardsRequestSchema>;
 
-export const SubmitPointsRequestSchema = z
-  .object({
-    userId: z.string(),
-    delta: z.number().int(),
-  })
-  .strict();
-
-export type SubmitPointsRequest = z.infer<typeof SubmitPointsRequestSchema>;
-
 export const UpdateUserSettingsRequestSchema = z
   .object({
-    userId: z.string(),
     settings: UserSettingsSchema,
   })
   .strict();
@@ -231,20 +211,7 @@ export type GetCurrentSeasonResponse = z.infer<
 // Season helpers – mutation endpoints
 // ============================================================================
 
-export const SubmitPointsResponseSchema = z.object({
-  success: z.boolean(),
-});
 
-export type SubmitPointsResponse = z.infer<typeof SubmitPointsResponseSchema>;
-
-export const WeeklyRollOverResponseSchema = z.object({
-  success: z.boolean(),
-  nextSeasonId: z.string(),
-});
-
-export type WeeklyRollOverResponse = z.infer<
-  typeof WeeklyRollOverResponseSchema
->;
 
 export const UndoCardResponseSchema = z.object({
   success: z.boolean(),

@@ -1,5 +1,8 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { logger } from "firebase-functions";
+import { FirestoreSeasonRepository } from "../repositories/firestore/FirestoreSeasonRepository";
+import { FirestoreUserRepository } from "../repositories/firestore/FirestoreUserRepository";
+import { SeasonService } from "../services/SeasonService";
 
 // Domain dispatchers to keep warm. Each is one Cloud Run service; warming a
 // handful of these replaces the old per-function pinging. Edit this list to
@@ -37,5 +40,41 @@ export const keepFunctionsWarm = onSchedule(
     );
 
     logger.info("Warm complete.");
+  }
+);
+
+const seasonService = new SeasonService(
+  new FirestoreSeasonRepository(),
+  new FirestoreUserRepository()
+);
+
+/**
+ * Close the current season and open the next one.
+ *
+ * This was a callable action (`userApi` / `weeklyRollOver`) with no auth check
+ * of any kind: any client could end the season for every user, publish the
+ * leaderboard snapshot and start a new one. It had no caller in the app, and
+ * rolling a season over is a clock-driven operation, not a user action - so it
+ * belongs here, where only Cloud Scheduler can trigger it.
+ *
+ * Monday 00:05 UTC: just past the week boundary, so a season that ends at
+ * midnight is closed by the first run after it expires.
+ */
+export const weeklyRollOver = onSchedule(
+  { schedule: "5 0 * * 1", timeZone: "Etc/UTC", region: REGION },
+  async () => {
+    try {
+      const { nextSeasonId } = await seasonService.rollOverSeason();
+      logger.info("Season rolled over", { nextSeasonId });
+    } catch (error) {
+      // failed-precondition simply means there was no season to close; that is
+      // not an incident, so it must not page anyone.
+      if ((error as { code?: string }).code === "failed-precondition") {
+        logger.info("No current season to roll over; nothing to do.");
+        return;
+      }
+      logger.error("Weekly season roll-over failed", error);
+      throw error;
+    }
   }
 );

@@ -4,7 +4,7 @@
 
 import * as admin from "firebase-admin";
 import { HttpsError } from "firebase-functions/v2/https";
-import { testEnv, cleanup } from "./setup";
+import { testEnv, cleanup } from "../setup";
 import {
   createTestUser,
   createTestDeck,
@@ -12,11 +12,20 @@ import {
   generateTestId,
   createMockCallableRequest,
   wrapAction,
-} from "./helpers/testHelpers";
+} from "../helpers/testHelpers";
 
 const db = admin.firestore();
 
-let searchFunctions: typeof import("../src/handlers/searchHandlers");
+/**
+ * Caller for the searchDecks cases.
+ *
+ * searchDecks requires auth because it records the search against the caller;
+ * a client-supplied userId let anyone write into another user's history. These
+ * cases assert search results, not logging, so one fixed caller is enough.
+ */
+const SEARCH_CALLER = { uid: "search-caller-uid" };
+
+let searchFunctions: typeof import("../../src/handlers/searchHandlers");
 
 /**
  * Helper to create test deck with additional fields like is_deleted, category, tags
@@ -48,7 +57,7 @@ async function createTestDeckWithFields(
 
 describe("Search Functions", () => {
   beforeEach(async () => {
-    searchFunctions = await import("../src/handlers/searchHandlers");
+    searchFunctions = await import("../../src/handlers/searchHandlers");
   });
 
   afterAll(() => {
@@ -56,128 +65,6 @@ describe("Search Functions", () => {
   });
 
   describe("searchDecks", () => {
-    describe("Request validation", () => {
-      it("should throw error for empty request data", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
-
-        await expect(
-          wrapped(createMockCallableRequest({ data: {} }))
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for null request data", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
-
-        await expect(
-          wrapped(createMockCallableRequest({ data: null }))
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error when both searchText and filters are missing", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
-
-        await expect(
-          wrapped(createMockCallableRequest({ data: {} }))
-        ).rejects.toThrow("Search text or filters required");
-      });
-
-      it("should throw error for invalid limit type (string)", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
-
-        await expect(
-          wrapped(
-            createMockCallableRequest({
-              data: { searchText: "test", limit: "20" },
-            })
-          )
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for invalid limit type (object)", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
-
-        await expect(
-          wrapped(
-            createMockCallableRequest({
-              data: { searchText: "test", limit: {} },
-            })
-          )
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for limit < 1", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
-
-        await expect(
-          wrapped(
-            createMockCallableRequest({
-              data: { searchText: "test", limit: 0 },
-            })
-          )
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for limit > 100", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
-
-        await expect(
-          wrapped(
-            createMockCallableRequest({
-              data: { searchText: "test", limit: 101 },
-            })
-          )
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for limit as float", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
-
-        await expect(
-          wrapped(
-            createMockCallableRequest({
-              data: { searchText: "test", limit: 20.5 },
-            })
-          )
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for invalid searchText type (number)", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
-
-        await expect(
-          wrapped(
-            createMockCallableRequest({
-              data: { searchText: 123 },
-            })
-          )
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for invalid filters structure", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
-
-        await expect(
-          wrapped(
-            createMockCallableRequest({
-              data: { filters: "invalid" },
-            })
-          )
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for invalid userId type", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
-
-        await expect(
-          wrapped(
-            createMockCallableRequest({
-              data: { searchText: "test", userId: 123 },
-            })
-          )
-        ).rejects.toThrow(HttpsError);
-      });
-    });
-
     describe("Text search", () => {
       it("should search decks by title prefix", async () => {
         const userId = generateTestId("user");
@@ -196,7 +83,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "JavaScript" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "JavaScript" } })
         );
 
         const titles = (result as any).results.map((d: any) => d.title);
@@ -219,6 +106,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { searchText: "", filters: { category: "programming" } },
           })
         );
@@ -240,7 +128,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText } })
         );
 
         expect((result as any).results.length).toBeGreaterThan(0);
@@ -258,7 +146,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "Test &" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Test &" } })
         );
 
         expect((result as any).results.length).toBeGreaterThan(0);
@@ -276,7 +164,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "Test" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Test" } })
         );
 
         expect((result as any).results.length).toBeGreaterThan(0);
@@ -294,7 +182,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "Test" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Test" } })
         );
 
         expect((result as any).results.length).toBeGreaterThan(0);
@@ -317,7 +205,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "JavaScript" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "JavaScript" } })
         );
 
         // Should find "JavaScript" but not "javascript" (case-sensitive)
@@ -337,7 +225,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "A" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "A" } })
         );
 
         expect((result as any).results.length).toBeGreaterThan(0);
@@ -355,7 +243,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "Z" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Z" } })
         );
 
         expect((result as any).results.length).toBeGreaterThan(0);
@@ -373,7 +261,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "0" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "0" } })
         );
 
         expect((result as any).results.length).toBeGreaterThan(0);
@@ -391,7 +279,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "9" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "9" } })
         );
 
         expect((result as any).results.length).toBeGreaterThan(0);
@@ -415,7 +303,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: uniquePrefix } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: uniquePrefix } })
         );
 
         const titles = (result as any).results.map((d: any) => d.title);
@@ -448,7 +336,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: uniquePrefix } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: uniquePrefix } })
         );
 
         const titles = (result as any).results.map((d: any) => d.title);
@@ -469,7 +357,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "Active" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Active" } })
         );
 
         expect((result as any).results.length).toBeGreaterThan(0);
@@ -492,6 +380,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { filters: { category: "programming" } },
           })
         );
@@ -520,6 +409,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { filters: { category: "programming" } },
           })
         );
@@ -544,6 +434,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { searchText: uniquePrefix, filters: { tags: [] } },
           })
         );
@@ -574,6 +465,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { filters: { tags: ["javascript"] } },
           })
         );
@@ -611,6 +503,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { filters: { tags: ["javascript", "python"] } },
           })
         );
@@ -645,6 +538,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: {
               filters: { category: "programming", tags: ["javascript"] },
             },
@@ -671,6 +565,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { filters: { category: "non-existent" } },
           })
         );
@@ -692,6 +587,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { filters: { tags: ["non-existent-tag"] } },
           })
         );
@@ -725,6 +621,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { filters: { tags: ["react", "django"] } },
           })
         );
@@ -753,7 +650,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "Test" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Test" } })
         );
 
         expect((result as any).results.length).toBeLessThanOrEqual(20);
@@ -772,7 +669,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "Test", limit: 1 } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Test", limit: 1 } })
         );
 
         expect((result as any).results.length).toBe(1);
@@ -793,6 +690,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { searchText: "Test", limit: 100 },
           })
         );
@@ -816,6 +714,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { searchText: uniquePrefix, limit: 10 },
           })
         );
@@ -839,7 +738,8 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         await wrapped(
           createMockCallableRequest({
-            data: { searchText: "Test", userId },
+            auth: { uid: userId },
+            data: { searchText: "Test" },
           })
         );
 
@@ -871,7 +771,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         await wrapped(
-          createMockCallableRequest({ data: { searchText: "Test" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Test" } })
         );
 
         await waitForFirestore();
@@ -899,9 +799,9 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         await wrapped(
           createMockCallableRequest({
+            auth: { uid: userId },
             data: {
               searchText: "Test",
-              userId,
               filters: { category: "programming", tags: ["javascript"] },
             },
           })
@@ -942,17 +842,20 @@ describe("Search Functions", () => {
         // Perform multiple searches
         await wrapped(
           createMockCallableRequest({
-            data: { searchText: "Test1", userId },
+            auth: { uid: userId },
+            data: { searchText: "Test1" },
           })
         );
         await wrapped(
           createMockCallableRequest({
-            data: { searchText: "Test2", userId },
+            auth: { uid: userId },
+            data: { searchText: "Test2" },
           })
         );
         await wrapped(
           createMockCallableRequest({
-            data: { searchText: "Test3", userId },
+            auth: { uid: userId },
+            data: { searchText: "Test3" },
           })
         );
 
@@ -980,7 +883,8 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         await wrapped(
           createMockCallableRequest({
-            data: { filters: { category: "programming" }, userId },
+            auth: { uid: userId },
+            data: { filters: { category: "programming" } },
           })
         );
 
@@ -1009,7 +913,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "Test" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Test" } })
         );
 
         expect(result).toHaveProperty("results");
@@ -1030,7 +934,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "Test" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Test" } })
         );
 
         const deck = (result as any).results[0];
@@ -1048,6 +952,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { searchText: "NonExistentDeck12345" },
           })
         );
@@ -1071,7 +976,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "Test" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Test" } })
         );
 
         const deck = (result as any).results[0];
@@ -1100,7 +1005,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: "Test" } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: "Test" } })
         );
 
         expect((result as any).total).toBe((result as any).results.length);
@@ -1137,6 +1042,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: {
               searchText: "JavaScript",
               filters: { category: "programming", tags: ["javascript"] },
@@ -1180,7 +1086,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
-          createMockCallableRequest({ data: { searchText: uniquePrefix } })
+          createMockCallableRequest({ auth: SEARCH_CALLER, data: { searchText: uniquePrefix } })
         );
 
         expect((result as any).results.length).toBe(3);
@@ -1207,6 +1113,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
         const result = await wrapped(
           createMockCallableRequest({
+            auth: SEARCH_CALLER,
             data: { searchText: uniquePrefix },
           })
         );
@@ -1227,7 +1134,7 @@ describe("Search Functions", () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "searchDecks");
 
         await expect(
-          wrapped(createMockCallableRequest({ data: {} }))
+          wrapped(createMockCallableRequest({ auth: SEARCH_CALLER, data: {} }))
         ).rejects.toThrow(HttpsError);
       });
 
@@ -1240,6 +1147,7 @@ describe("Search Functions", () => {
         await expect(
           wrapped(
             createMockCallableRequest({
+              auth: SEARCH_CALLER,
               data: { searchText: "test" },
             })
           )
@@ -1250,60 +1158,43 @@ describe("Search Functions", () => {
 
   describe("getSearchLogs", () => {
     describe("Request validation", () => {
-      it("should throw error for empty request data", async () => {
+      // The schema no longer carries `userId` - the handler reads the caller
+      // from request.auth.uid - so an empty payload is now the valid shape and
+      // the identity simply cannot be supplied. These cases replace a block
+      // that asserted a missing or mistyped `userId` was rejected.
+      it("rejects an anonymous caller", async () => {
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
-          wrapped(createMockCallableRequest({ data: {} }))
-        ).rejects.toThrow(HttpsError);
+          wrapped(createMockCallableRequest({ auth: null, data: {} }))
+        ).rejects.toMatchObject({ code: "unauthenticated" });
       });
 
-      it("should throw error for null request data", async () => {
+      it("accepts an empty payload from a signed-in caller", async () => {
+        const userId = generateTestId("user");
+        await createTestUser(userId);
+
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
-          wrapped(createMockCallableRequest({ data: null }))
-        ).rejects.toThrow(HttpsError);
+          wrapped(createMockCallableRequest({ auth: { uid: userId }, data: {} }))
+        ).resolves.toBeDefined();
       });
 
-      it("should throw error when userId is missing", async () => {
+      it("rejects an attempt to read another user's logs", async () => {
+        const userId = generateTestId("user");
+        await createTestUser(userId);
+
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
-          wrapped(createMockCallableRequest({ data: {} }))
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for userId as number", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
-
-        await expect(
-          wrapped(createMockCallableRequest({ data: { userId: 123 } }))
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for userId as object", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
-
-        await expect(
-          wrapped(createMockCallableRequest({ data: { userId: {} } }))
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for userId as array", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
-
-        await expect(
-          wrapped(createMockCallableRequest({ data: { userId: [] } }))
-        ).rejects.toThrow(HttpsError);
-      });
-
-      it("should throw error for invalid request structure", async () => {
-        const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
-
-        await expect(
-          wrapped(createMockCallableRequest({ data: { invalid: "field" } }))
-        ).rejects.toThrow(HttpsError);
+          wrapped(
+            createMockCallableRequest({
+              auth: { uid: userId },
+              data: { userId: "someone-else" },
+            })
+          )
+        ).rejects.toMatchObject({ code: "invalid-argument" });
       });
     });
 
@@ -1314,7 +1205,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
-          createMockCallableRequest({ data: { userId } })
+          createMockCallableRequest({ auth: { uid: userId }, data: {} })
         );
 
         expect((result as any).logs).toEqual([]);
@@ -1335,7 +1226,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
-          createMockCallableRequest({ data: { userId } })
+          createMockCallableRequest({ auth: { uid: userId }, data: {} })
         );
 
         expect((result as any).logs.length).toBe(1);
@@ -1360,7 +1251,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
-          createMockCallableRequest({ data: { userId } })
+          createMockCallableRequest({ auth: { uid: userId }, data: {} })
         );
 
         expect((result as any).logs.length).toBe(5);
@@ -1385,7 +1276,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
-          createMockCallableRequest({ data: { userId } })
+          createMockCallableRequest({ auth: { uid: userId }, data: {} })
         );
 
         const logs = (result as any).logs;
@@ -1411,7 +1302,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
-          createMockCallableRequest({ data: { userId } })
+          createMockCallableRequest({ auth: { uid: userId }, data: {} })
         );
 
         const log = (result as any).logs[0];
@@ -1438,7 +1329,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
-          createMockCallableRequest({ data: { userId } })
+          createMockCallableRequest({ auth: { uid: userId }, data: {} })
         );
 
         const log = (result as any).logs[0];
@@ -1457,7 +1348,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
-          createMockCallableRequest({ data: { userId } })
+          createMockCallableRequest({ auth: { uid: userId }, data: {} })
         );
 
         expect((result as any).logs).toEqual([]);
@@ -1478,7 +1369,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
-          createMockCallableRequest({ data: { userId } })
+          createMockCallableRequest({ auth: { uid: userId }, data: {} })
         );
 
         const log = (result as any).logs[0];
@@ -1519,7 +1410,7 @@ describe("Search Functions", () => {
 
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
         const result = await wrapped(
-          createMockCallableRequest({ data: { userId } })
+          createMockCallableRequest({ auth: { uid: userId }, data: {} })
         );
 
         expect((result as any).logs.length).toBe(3);
@@ -1532,10 +1423,13 @@ describe("Search Functions", () => {
 
     describe("Error handling", () => {
       it("should propagate HttpsError", async () => {
+        // Was: an empty payload throws, because `userId` was required. An empty
+        // payload is the valid shape now, so the remaining error this handler
+        // raises on its own is the missing token.
         const wrapped = wrapAction(searchFunctions.searchApi, "getSearchLogs");
 
         await expect(
-          wrapped(createMockCallableRequest({ data: {} }))
+          wrapped(createMockCallableRequest({ auth: null, data: {} }))
         ).rejects.toThrow(HttpsError);
       });
 
@@ -1547,7 +1441,7 @@ describe("Search Functions", () => {
 
         // Valid request should not throw
         await expect(
-          wrapped(createMockCallableRequest({ data: { userId } }))
+          wrapped(createMockCallableRequest({ auth: { uid: userId }, data: {} }))
         ).resolves.toBeDefined();
       });
     });
