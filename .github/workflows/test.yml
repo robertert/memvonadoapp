@@ -10,9 +10,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # functions/package.json pins engines.node to 20; keep CI on the same runtime
-  # so a build that passes here also deploys.
-  NODE_VERSION: "20"
+  # functions/package.json pins engines.node to 22; keep CI on the same runtime
+  # so a build that passes here also deploys. Node 20 was decommissioned as a
+  # Cloud Functions runtime on 2026-10-30, which blocks deploys outright.
+  NODE_VERSION: "22"
 
 jobs:
   # Fast gate: no emulator, no cloud credentials. This is the job that should
