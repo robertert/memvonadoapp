@@ -154,6 +154,14 @@ export declare const DeckSettingsSchema: z.ZodObject<{
     dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
     /** New items per day; undefined falls back to the user's `dailyNew`. */
     newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+    /**
+     * Legacy, and nothing in the app reads it. It stays because production deck
+     * documents still carry it and this object is `.strict()`, so dropping the
+     * field made every read of such a deck throw. `.optional()` rather than the
+     * original `.default(false)`: tolerate the field where it exists without
+     * writing it back onto decks that do not have it.
+     */
+    zenMode: z.ZodOptional<z.ZodBoolean>;
     shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
     learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
     bidirectional: z.ZodDefault<z.ZodBoolean>;
@@ -162,10 +170,12 @@ export declare const DeckSettingsSchema: z.ZodObject<{
     bidirectional: boolean;
     dueCardsNumPerDay?: number | undefined;
     newCardsNumPerDay?: number | undefined;
+    zenMode?: boolean | undefined;
     learningMode?: "srs" | "all_in_one" | undefined;
 }, {
     dueCardsNumPerDay?: number | undefined;
     newCardsNumPerDay?: number | undefined;
+    zenMode?: boolean | undefined;
     shuffleNewCards?: boolean | undefined;
     learningMode?: "srs" | "all_in_one" | undefined;
     bidirectional?: boolean | undefined;
@@ -210,6 +220,14 @@ export declare const DeckLearningCoreSchema: z.ZodObject<{
         dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
         /** New items per day; undefined falls back to the user's `dailyNew`. */
         newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+        /**
+         * Legacy, and nothing in the app reads it. It stays because production deck
+         * documents still carry it and this object is `.strict()`, so dropping the
+         * field made every read of such a deck throw. `.optional()` rather than the
+         * original `.default(false)`: tolerate the field where it exists without
+         * writing it back onto decks that do not have it.
+         */
+        zenMode: z.ZodOptional<z.ZodBoolean>;
         shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
         learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
         bidirectional: z.ZodDefault<z.ZodBoolean>;
@@ -218,10 +236,12 @@ export declare const DeckLearningCoreSchema: z.ZodObject<{
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
     }, {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -233,6 +253,7 @@ export declare const DeckLearningCoreSchema: z.ZodObject<{
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
     };
 }, {
@@ -240,6 +261,7 @@ export declare const DeckLearningCoreSchema: z.ZodObject<{
     settings: {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -310,6 +332,14 @@ export declare const DeckLearningDataSchema: z.ZodObject<{
         dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
         /** New items per day; undefined falls back to the user's `dailyNew`. */
         newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+        /**
+         * Legacy, and nothing in the app reads it. It stays because production deck
+         * documents still carry it and this object is `.strict()`, so dropping the
+         * field made every read of such a deck throw. `.optional()` rather than the
+         * original `.default(false)`: tolerate the field where it exists without
+         * writing it back onto decks that do not have it.
+         */
+        zenMode: z.ZodOptional<z.ZodBoolean>;
         shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
         learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
         bidirectional: z.ZodDefault<z.ZodBoolean>;
@@ -318,10 +348,12 @@ export declare const DeckLearningDataSchema: z.ZodObject<{
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
     }, {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -365,6 +397,7 @@ export declare const DeckLearningDataSchema: z.ZodObject<{
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
     };
     category?: string | null | undefined;
@@ -392,6 +425,7 @@ export declare const DeckLearningDataSchema: z.ZodObject<{
     settings: {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -432,6 +466,14 @@ export declare const StoredDeckLearningDataSchema: z.ZodObject<{
         dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
         /** New items per day; undefined falls back to the user's `dailyNew`. */
         newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+        /**
+         * Legacy, and nothing in the app reads it. It stays because production deck
+         * documents still carry it and this object is `.strict()`, so dropping the
+         * field made every read of such a deck throw. `.optional()` rather than the
+         * original `.default(false)`: tolerate the field where it exists without
+         * writing it back onto decks that do not have it.
+         */
+        zenMode: z.ZodOptional<z.ZodBoolean>;
         shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
         learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
         bidirectional: z.ZodDefault<z.ZodBoolean>;
@@ -440,10 +482,12 @@ export declare const StoredDeckLearningDataSchema: z.ZodObject<{
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
     }, {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -485,6 +529,7 @@ export declare const StoredDeckLearningDataSchema: z.ZodObject<{
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
     };
     lastReviewDate?: Date | undefined;
@@ -504,6 +549,7 @@ export declare const StoredDeckLearningDataSchema: z.ZodObject<{
     settings: {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -558,18 +604,21 @@ export type DeckCoreUpdate = z.infer<typeof DeckCoreUpdateSchema>;
 export declare const DeckSettingsUpdateSchema: z.ZodObject<{
     dueCardsNumPerDay: z.ZodOptional<z.ZodOptional<z.ZodNumber>>;
     newCardsNumPerDay: z.ZodOptional<z.ZodOptional<z.ZodNumber>>;
+    zenMode: z.ZodOptional<z.ZodOptional<z.ZodBoolean>>;
     shuffleNewCards: z.ZodOptional<z.ZodDefault<z.ZodBoolean>>;
     learningMode: z.ZodOptional<z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>>;
     bidirectional: z.ZodOptional<z.ZodDefault<z.ZodBoolean>>;
 }, "strict", z.ZodTypeAny, {
     dueCardsNumPerDay?: number | undefined;
     newCardsNumPerDay?: number | undefined;
+    zenMode?: boolean | undefined;
     shuffleNewCards?: boolean | undefined;
     learningMode?: "srs" | "all_in_one" | undefined;
     bidirectional?: boolean | undefined;
 }, {
     dueCardsNumPerDay?: number | undefined;
     newCardsNumPerDay?: number | undefined;
+    zenMode?: boolean | undefined;
     shuffleNewCards?: boolean | undefined;
     learningMode?: "srs" | "all_in_one" | undefined;
     bidirectional?: boolean | undefined;
@@ -619,6 +668,14 @@ export declare const DeckLearningDataUpdateSchema: z.ZodObject<{
         dueCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
         /** New items per day; undefined falls back to the user's `dailyNew`. */
         newCardsNumPerDay: z.ZodOptional<z.ZodNumber>;
+        /**
+         * Legacy, and nothing in the app reads it. It stays because production deck
+         * documents still carry it and this object is `.strict()`, so dropping the
+         * field made every read of such a deck throw. `.optional()` rather than the
+         * original `.default(false)`: tolerate the field where it exists without
+         * writing it back onto decks that do not have it.
+         */
+        zenMode: z.ZodOptional<z.ZodBoolean>;
         shuffleNewCards: z.ZodDefault<z.ZodBoolean>;
         learningMode: z.ZodOptional<z.ZodEnum<["srs", "all_in_one"]>>;
         bidirectional: z.ZodDefault<z.ZodBoolean>;
@@ -627,10 +684,12 @@ export declare const DeckLearningDataUpdateSchema: z.ZodObject<{
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
     }, {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;
@@ -669,6 +728,7 @@ export declare const DeckLearningDataUpdateSchema: z.ZodObject<{
         bidirectional: boolean;
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
     } | undefined;
     lastReviewDate?: Date | undefined;
@@ -686,6 +746,7 @@ export declare const DeckLearningDataUpdateSchema: z.ZodObject<{
     settings?: {
         dueCardsNumPerDay?: number | undefined;
         newCardsNumPerDay?: number | undefined;
+        zenMode?: boolean | undefined;
         shuffleNewCards?: boolean | undefined;
         learningMode?: "srs" | "all_in_one" | undefined;
         bidirectional?: boolean | undefined;

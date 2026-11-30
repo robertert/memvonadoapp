@@ -78,6 +78,14 @@ export const DeckSettingsSchema = z
     dueCardsNumPerDay: z.number().min(0).optional(),
     /** New items per day; undefined falls back to the user's `dailyNew`. */
     newCardsNumPerDay: z.number().min(0).optional(),
+    /**
+     * Legacy, and nothing in the app reads it. It stays because production deck
+     * documents still carry it and this object is `.strict()`, so dropping the
+     * field made every read of such a deck throw. `.optional()` rather than the
+     * original `.default(false)`: tolerate the field where it exists without
+     * writing it back onto decks that do not have it.
+     */
+    zenMode: z.boolean().optional(),
     shuffleNewCards: z.boolean().default(false),
     learningMode: LearningModeSchema.optional(), // undefined = never selected
     bidirectional: z.boolean().default(false),

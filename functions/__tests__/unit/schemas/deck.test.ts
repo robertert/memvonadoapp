@@ -15,6 +15,7 @@ import {
   UpdateUserDeckSettingsRequestSchema,
   SyncDeckCardsRequestSchema,
   UpdateCardContentRequestSchema,
+  StoredDeckLearningDataSchema,
 } from "memvocado-types";
 
 const validDeckData = { title: "My Deck", isPublic: false };
@@ -283,5 +284,36 @@ describe("UpdateCardContentRequestSchema", () => {
     expect(UpdateCardContentRequestSchema.safeParse(payload).success).toBe(
       false
     );
+  });
+});
+
+describe("StoredDeckLearningDataSchema", () => {
+  const storedDeck = {
+    id: "deck-1",
+    cardsNum: 3,
+    settings: { shuffleNewCards: true },
+    updatedAt: new Date("2026-11-29T10:00:00Z"),
+  };
+
+  it("accepts a stored deck whose settings carry zenMode", () => {
+    // Production deck documents still have settings.zenMode. DeckSettingsSchema
+    // is `.strict()`, so dropping the field from the schema made
+    // FirestoreDeckRepository.getUserDeck throw on every such deck, and the app
+    // could not open a deck at all. Keep this green until the data is migrated.
+    expect(
+      StoredDeckLearningDataSchema.safeParse({
+        ...storedDeck,
+        settings: { ...storedDeck.settings, zenMode: false },
+      }).success
+    ).toBe(true);
+  });
+
+  it("still rejects a genuinely unknown settings key", () => {
+    expect(
+      StoredDeckLearningDataSchema.safeParse({
+        ...storedDeck,
+        settings: { ...storedDeck.settings, nonsense: 1 },
+      }).success
+    ).toBe(false);
   });
 });
