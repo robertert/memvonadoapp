@@ -177,3 +177,40 @@ describe("action map integrity", () => {
     expect(unroutable).toEqual([]);
   });
 });
+
+describe("omitted optional arguments", () => {
+  // The callable SDK encodes `undefined` as an explicit `null`, and backend
+  // request schemas use `.optional()`, which rejects null. That combination
+  // shipped to TestFlight and broke getUserDecks, the activity heatmap, every
+  // ranking call and search with `invalid-argument` in production.
+
+  it("omits targetUserId entirely when getUserDecks is called without one", async () => {
+    mockCallable.mockResolvedValue({ data: { decks: [] } });
+
+    await cloudFunctions.getUserDecks().catch(() => undefined);
+
+    expect(sentPayload()).not.toHaveProperty("targetUserId");
+  });
+
+  it("keeps targetUserId when one is given", async () => {
+    mockCallable.mockResolvedValue({ data: { decks: [] } });
+
+    await cloudFunctions.getUserDecks("u2").catch(() => undefined);
+
+    expect(sentPayload()).toMatchObject({ targetUserId: "u2" });
+  });
+
+  it("drops an undefined value nested inside filters", async () => {
+    // searchScreen builds `tags: selectedTags || undefined`, one level down, so
+    // stripping only top-level keys would not have been enough.
+    mockCallable.mockResolvedValue({ data: { results: [] } });
+
+    await cloudFunctions
+      .searchDecks("x", { category: "cat", tags: undefined })
+      .catch(() => undefined);
+
+    // toStrictEqual, not toEqual: toEqual treats a key whose value is
+    // undefined as absent, so it cannot see the very thing being fixed.
+    expect(sentPayload().filters).toStrictEqual({ category: "cat" });
+  });
+});

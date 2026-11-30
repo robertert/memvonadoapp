@@ -289,6 +289,32 @@ import {
 // two drift into a runtime "Unknown action" that only shows up in production.
 
 /**
+ * Strip keys whose value is `undefined`, recursively through plain objects.
+ *
+ * The callable SDK encodes `undefined` as an explicit `null` (see `encode` in
+ * @firebase/functions), so passing an omitted argument through sends
+ * `{ field: null }` over the wire, and a backend `z.string().optional()`
+ * rejects it with `invalid-argument`. Dropping the key instead makes "omitted"
+ * mean omitted. Recursion matters: searchScreen builds
+ * `filters.tags = selectedTags || undefined`, one level down.
+ */
+function dropUndefined(value: unknown): unknown {
+  if (Array.isArray(value) || value === null || typeof value !== "object") {
+    return value;
+  }
+  if (Object.getPrototypeOf(value) !== Object.prototype) {
+    return value;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+    if (inner !== undefined) {
+      out[key] = dropUndefined(inner);
+    }
+  }
+  return out;
+}
+
+/**
  * Drop-in replacement for `httpsCallable(functions, name)`. If `name` belongs to
  * a domain dispatcher, returns a callable that invokes that dispatcher with
  * `{ action: name, ...data }`; otherwise falls back to calling `name` directly
@@ -301,14 +327,23 @@ function domainCallable<Req, Res>(
 ): HttpsCallable<Req, Res> {
   const dispatcher = ACTION_TO_DISPATCHER[name as AnyAction];
   if (!dispatcher) {
-    return httpsCallable<Req, Res>(functions, name);
+    const direct = httpsCallable<Record<string, unknown>, Res>(functions, name);
+    return ((data?: Req) =>
+      direct(
+        dropUndefined((data as Record<string, unknown>) ?? {}) as Record<
+          string,
+          unknown
+        >
+      )) as unknown as HttpsCallable<Req, Res>;
   }
   const inner = httpsCallable<Record<string, unknown>, Res>(functions, dispatcher);
   return ((data?: Req) =>
-    inner({
-      action: name,
-      ...((data as Record<string, unknown>) ?? {}),
-    })) as unknown as HttpsCallable<Req, Res>;
+    inner(
+      dropUndefined({
+        action: name,
+        ...((data as Record<string, unknown>) ?? {}),
+      }) as Record<string, unknown>
+    )) as unknown as HttpsCallable<Req, Res>;
 }
 
 // Cloud Functions calls
