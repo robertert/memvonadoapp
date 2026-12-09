@@ -13,6 +13,7 @@ import {
   WRONG_CARD_COOLDOWN_MS,
   allInOneReducer,
   cardKey,
+  selectCardsToRepeatCount,
   selectCompletedCount,
   selectCurrentCard,
   selectHasMoreToFetch,
@@ -191,6 +192,58 @@ describe("ANSWER", () => {
 
     const after = answer(state, true, T0 + 1);
     expect(after).toBe(state);
+  });
+});
+
+describe("cards waiting for a repeat", () => {
+  // Licznik na ekranie sesji pokazywał `wrongAttempts`, czyli sumę błędnych
+  // odpowiedzi, która nigdy nie spada. Pytanie, na które ma odpowiadać, jest
+  // inne: ile kart zostało do nadrobienia. Stąd osobny selektor, a nie zmiana
+  // `wrongAttempts` - ten nadal jedzie na ekran zwycięstwa jako "Błędne próby".
+
+  it("is zero for a fresh session", () => {
+    expect(selectCardsToRepeatCount(load())).toBe(0);
+  });
+
+  it("counts a card answered wrong", () => {
+    expect(selectCardsToRepeatCount(answer(load(), false, T0))).toBe(1);
+  });
+
+  it("does not count a card answered correctly the first time", () => {
+    expect(selectCardsToRepeatCount(answer(load(), true, T0))).toBe(0);
+  });
+
+  it("drops the card once it is finally answered correctly", () => {
+    const now = T0 + WRONG_CARD_COOLDOWN_MS;
+    const state = load(
+      { cards: [card("c1", { wrongCount: 1, lastWrongAt: T0 })] },
+      now
+    );
+    expect(selectCardsToRepeatCount(state)).toBe(1);
+    expect(selectCurrentCard(state)?.cardId).toBe("c1");
+
+    const after = answer(state, true, now);
+    expect(selectCardsToRepeatCount(after)).toBe(0);
+    expect(after.status).toBe("finished");
+  });
+
+  it("counts a card once, however many times it was wrong", () => {
+    const state = load({
+      cards: [card("c1", { wrongCount: 3, lastWrongAt: T0 }), card("c2")],
+    });
+    expect(state.cards[0].wrongCount).toBe(3);
+    expect(selectCardsToRepeatCount(state)).toBe(1);
+  });
+
+  it("follows an undo, because it is derived from cards", () => {
+    const wrong = answer(load(), false, T0);
+    expect(selectCardsToRepeatCount(wrong)).toBe(1);
+
+    const undone = allInOneReducer(wrong, {
+      type: "UNDO",
+      payload: { now: T0 + 1 },
+    });
+    expect(selectCardsToRepeatCount(undone)).toBe(0);
   });
 });
 

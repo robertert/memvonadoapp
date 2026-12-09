@@ -459,8 +459,8 @@ export default function AllInOneLearnScreen({
             <Text style={[styles.statLabel, { color: Colors.primary_100 }]}>Zrobione</Text>
           </View>
           <View style={styles.statItem}>
-            <Text style={[styles.statNumber, { color: Colors.red }]}>{sessionStats.wrongAttempts}</Text>
-            <Text style={[styles.statLabel, { color: Colors.primary_100 }]}>Błędy</Text>
+            <Text style={[styles.statNumber, { color: Colors.red }]}>{sessionStats.toRepeat}</Text>
+            <Text style={[styles.statLabel, { color: Colors.primary_100 }]}>Do powtórki</Text>
           </View>
           <View style={styles.statItem}>
             <Text style={[styles.statNumber, { color: Colors.primary_100 }]}>

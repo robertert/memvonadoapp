@@ -10,6 +10,7 @@ import {
 import {
   allInOneReducer,
   initialAllInOneState,
+  selectCardsToRepeatCount,
   selectCompletedCount,
   selectCurrentCard,
   selectNeedsMoreCards,
@@ -29,7 +30,8 @@ const FETCH_PAGE_SIZE = 100;
 export interface AllInOneSessionStats {
   completed: number;
   total: number;
-  wrongAttempts: number;
+  /** Karty pomylone i jeszcze niezrobione dobrze; patrz selektor w reduktorze. */
+  toRepeat: number;
 }
 
 /**
@@ -275,7 +277,7 @@ export function useAllInOneCardLogic(deckId: string) {
     () => ({
       completed: selectCompletedCount(state),
       total: selectTotalCards(state),
-      wrongAttempts: state.wrongAttempts,
+      toRepeat: selectCardsToRepeatCount(state),
     }),
     [state]
   );

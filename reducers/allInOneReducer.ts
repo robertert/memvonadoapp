@@ -192,6 +192,24 @@ export function selectCompletedCount(state: AllInOneState): number {
 }
 
 /**
+ * Ile kart czeka na powtórkę: pomylonych co najmniej raz i jeszcze
+ * nieukończonych.
+ *
+ * To nie jest licznik błędów. `wrongAttempts` sumuje wszystkie błędne
+ * odpowiedzi i nigdy nie spada, więc nie odpowiada na pytanie "ile mam jeszcze
+ * do nadrobienia". Ta liczba rośnie przy pomyłce i spada, gdy karta w końcu
+ * zostanie zrobiona dobrze, więc na koniec sesji jest zawsze 0. Karta zrobiona
+ * dobrze od pierwszego razu nigdy tu nie wchodzi.
+ *
+ * Pochodna `cards`, jak pozostałe liczniki, więc undo jest poprawne bez
+ * dodatkowego kodu: `UNDO` przywraca `wrongCount` i `isCompleted` karty.
+ */
+export function selectCardsToRepeatCount(state: AllInOneState): number {
+  return state.cards.filter((card) => !card.isCompleted && card.wrongCount > 0)
+    .length;
+}
+
+/**
  * Ile stron kart liczy cała sesja.
  *
  * Autorytetem jest `shuffledCardIds` - lista, z której karty są naprawdę
