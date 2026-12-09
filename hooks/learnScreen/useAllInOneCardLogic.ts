@@ -7,6 +7,7 @@ import {
   getSession,
   saveSession,
 } from "../../utils/allInOneProgress";
+import { buildSessionCards } from "../../utils/allInOneCardOrder";
 import {
   allInOneReducer,
   initialAllInOneState,
@@ -18,10 +19,9 @@ import {
   selectTotalCards,
   toPersisted,
   ALL_IN_ONE_SESSION_VERSION,
-  type AllInOneCard,
   type PersistedAllInOneSession,
 } from "../../reducers/allInOneReducer";
-import type { Card, DeckLearningData } from "@/types/schemas";
+import type { DeckLearningData } from "@/types/schemas";
 import { playSound } from "@/utils/soundTrigger";
 
 /** Ile ID kart pobieramy w jednej paczce. */
@@ -59,33 +59,6 @@ export function useAllInOneCardLogic(deckId: string) {
   const currentCard = selectCurrentCard(state);
   const isFinished = state.status === "finished";
 
-  /** Rozbij kartę z backendu na jedną lub dwie strony do nauki. */
-  const toSessionCards = useCallback(
-    (cards: Card[], bidirectional: boolean): AllInOneCard[] =>
-      cards.flatMap((card) => {
-        const forward: AllInOneCard = {
-          cardId: card.id,
-          front: card.cardData.front,
-          back: card.cardData.back,
-          direction: "forward",
-          wrongCount: 0,
-          lastWrongAt: null,
-          isCompleted: false,
-        };
-        if (!bidirectional) return [forward];
-        return [
-          forward,
-          {
-            ...forward,
-            front: card.cardData.back,
-            back: card.cardData.front,
-            direction: "reverse",
-          },
-        ];
-      }),
-    []
-  );
-
   // Założenie albo wznowienie sesji.
   useEffect(() => {
     let cancelled = false;
@@ -114,7 +87,7 @@ export function useAllInOneCardLogic(deckId: string) {
           session = {
             version: ALL_IN_ONE_SESSION_VERSION,
             deckId,
-            cards: toSessionCards(cards, bidirectional),
+            cards: buildSessionCards(cards, bidirectional),
             shuffledCardIds,
             cardFetchIndex: cards.length,
             bidirectional,
@@ -147,7 +120,7 @@ export function useAllInOneCardLogic(deckId: string) {
     return () => {
       cancelled = true;
     };
-  }, [deckId, toSessionCards]);
+  }, [deckId]);
 
   // Utrwalenie stanu. Jedno miejsce zapisu, zamiast zapisu w każdej akcji -
   // wcześniej ścieżki zapisu były trzy i mogły się nadpisywać.
@@ -176,7 +149,7 @@ export function useAllInOneCardLogic(deckId: string) {
         dispatch({
           type: "CARDS_FETCHED",
           payload: {
-            cards: toSessionCards(cards, state.bidirectional),
+            cards: buildSessionCards(cards, state.bidirectional),
             fetchedIdCount: nextIds.length,
             now: Date.now(),
           },
@@ -193,7 +166,7 @@ export function useAllInOneCardLogic(deckId: string) {
     return () => {
       cancelled = true;
     };
-  }, [state, deckId, toSessionCards]);
+  }, [state, deckId]);
 
   // Koniec sesji: wyczyść zapis i przejdź na ekran zwycięstwa.
   // Zależność tylko od `status`, nie od całego stanu - wcześniej efekt zależał

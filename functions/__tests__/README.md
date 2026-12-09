@@ -36,9 +36,10 @@ npm run test:coverage      # unit + progi pokrycia (to gate'uje CI)
 
 ### Wymagania lokalne
 
-Emulator Firestore potrzebuje Javy, a na macOS z Homebrew OpenJDK zwykle nie
-jest w `PATH` (`/usr/bin/java` to stub, który zgłasza "Unable to locate a Java
-Runtime"). Przed testami emulatorowymi:
+Emulator Firestore potrzebuje Javy **w wersji 21 lub wyższej** (nowsze
+firebase-tools odmawiają startu na starszej), a na macOS z Homebrew OpenJDK
+zwykle nie jest w `PATH` (`/usr/bin/java` to stub, który zgłasza "Unable to
+locate a Java Runtime"). Przed testami emulatorowymi:
 
 ```bash
 export JAVA_HOME=/opt/homebrew/opt/openjdk
