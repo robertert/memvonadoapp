@@ -1,8 +1,17 @@
 const mockTranslateText = jest.fn();
+const mockGenerateContent = jest.fn();
 
 jest.mock("@google-cloud/translate", () => ({
   TranslationServiceClient: jest.fn().mockImplementation(() => ({
     translateText: mockTranslateText,
+  })),
+}));
+
+jest.mock("@google-cloud/vertexai", () => ({
+  VertexAI: jest.fn().mockImplementation(() => ({
+    getGenerativeModel: jest.fn().mockReturnValue({
+      generateContent: mockGenerateContent,
+    }),
   })),
 }));
 
@@ -136,6 +145,90 @@ describe("TranslationService.translate", () => {
 });
 
 // ── getLimit() ────────────────────────────────────────────────────────────────
+
+// ── getSuggestions() ──────────────────────────────────────────────────────────
+
+/**
+ * Podpowiedzi tłumaczenia szły przez `JSON.parse` bez osłony, a logi
+ * produkcyjne z 26 listopada 2026 pokazały dwa sposoby, w jakie to kończyło się
+ * błędem 500: model odpowiadał prozą ("Here is the JSON...") albo Vertex
+ * zwracał 429 i wyjątek leciał do użytkownika jako `internal`.
+ */
+describe("TranslationService.getSuggestions", () => {
+  const params = { text: "hello", fromLanguage: "en", toLanguage: "pl" };
+
+  function geminiText(text: string) {
+    return { response: { candidates: [{ content: { parts: [{ text }] } }] } };
+  }
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("returns the suggestions the model produced", async () => {
+    const { service } = makeService();
+    mockGenerateContent.mockResolvedValue(
+      geminiText('["cześć", "witaj", "dzień dobry"]')
+    );
+
+    await expect(service.getSuggestions(params)).resolves.toEqual([
+      "cześć",
+      "witaj",
+      "dzień dobry",
+    ]);
+  });
+
+  it("caps the list at three and drops blanks and non-strings", async () => {
+    const { service } = makeService();
+    mockGenerateContent.mockResolvedValue(
+      geminiText('["a", "", "b", 7, "c", "d"]')
+    );
+
+    await expect(service.getSuggestions(params)).resolves.toEqual(["a", "b", "c"]);
+  });
+
+  it("returns no suggestions when the model answers with prose", async () => {
+    // Dokładnie przypadek z produkcji: "Here is the JSON array you asked for".
+    const { service } = makeService();
+    mockGenerateContent.mockResolvedValue(
+      geminiText('Here is the JSON array you asked for: ["cześć"]')
+    );
+
+    await expect(service.getSuggestions(params)).resolves.toEqual([]);
+  });
+
+  it("returns no suggestions when the answer was cut off mid-JSON", async () => {
+    const { service } = makeService();
+    mockGenerateContent.mockResolvedValue(geminiText('["cześć", "wita'));
+
+    await expect(service.getSuggestions(params)).resolves.toEqual([]);
+  });
+
+  it("returns no suggestions when the JSON is not an array", async () => {
+    const { service } = makeService();
+    mockGenerateContent.mockResolvedValue(geminiText('{"suggestion": "cześć"}'));
+
+    await expect(service.getSuggestions(params)).resolves.toEqual([]);
+  });
+
+  it("reports an exhausted Vertex quota as resource-exhausted, not internal", async () => {
+    const { service } = makeService();
+    mockGenerateContent.mockRejectedValue(
+      new Error('[VertexAI.ClientError]: got status: 429 Too Many Requests. {"status":"RESOURCE_EXHAUSTED"}')
+    );
+
+    await expect(service.getSuggestions(params)).rejects.toMatchObject({
+      code: "resource-exhausted",
+    });
+  });
+
+  it("passes any other model failure through untouched", async () => {
+    const { service } = makeService();
+    mockGenerateContent.mockRejectedValue(new Error("socket hang up"));
+
+    await expect(service.getSuggestions(params)).rejects.toThrow("socket hang up");
+  });
+});
 
 describe("TranslationService.getLimit", () => {
   it("returns default values when no usage recorded", async () => {

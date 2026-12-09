@@ -77,6 +77,9 @@ export const getTranslationSuggestions = async (request: CallableRequest) => {
       return GetTranslationSuggestionsResponseSchema.parse({ suggestions, cached: false });
     } catch (error) {
       logger.error("getSuggestions error", error);
+      // Bez tego każdy błąd wychodził jako `internal`, w tym `resource-exhausted`
+      // z wyczerpanego limitu Vertexa. Tak samo robi handler `avoQuery`.
+      if (error instanceof HttpsError) throw error;
       throw new HttpsError("internal", "Translation failed");
     }
   };

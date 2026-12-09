@@ -2,10 +2,12 @@ import { VertexAI } from "@google-cloud/vertexai";
 import * as logger from "firebase-functions/logger";
 import { DAILY_AVO_QUERY_LIMIT } from "memvocado-types/schemas/api/avoHelper";
 import type { UsageRepository } from "../repositories/interfaces/UsageRepository";
+import { GEMINI_MODEL, VERTEX_LOCATION, isVertexQuotaError } from "../config/vertex";
+import { HttpsError } from "firebase-functions/v2/https";
 
 const vertexAI = new VertexAI({
   project: process.env.GCLOUD_PROJECT,
-  location: "us-central1",
+  location: VERTEX_LOCATION,
 });
 
 /**
@@ -138,14 +140,27 @@ export class AvoQueryService {
     }
 
     const prompt = buildAvoQueryPrompt(chipType, cardContext, responseLanguage, customQuestion);
-    const model = vertexAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-    const result = await model.generateContent({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.7, maxOutputTokens: 512 },
-    });
+    const model = vertexAI.getGenerativeModel({ model: GEMINI_MODEL });
+    let result;
+    try {
+      result = await model.generateContent({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 512 },
+      });
+    } catch (error) {
+      if (isVertexQuotaError(error)) {
+        throw new HttpsError("resource-exhausted", "AVO is busy right now, try again in a moment");
+      }
+      throw error;
+    }
 
     const answer = result.response?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    if (!answer) throw new Error("No response from Gemini");
+    // Puste zakończenie (filtr bezpieczeństwa albo wyczerpany budżet tokenów)
+    // leciało jako `internal`, czyli nieodróżnialnie od awarii. Licznik zużycia
+    // rośnie niżej, więc taka próba nie zabiera użytkownikowi limitu.
+    if (!answer) {
+      throw new HttpsError("unavailable", "AVO returned no answer, try again");
+    }
 
     const newCount = await this.usageRepo.incrementUsage(userId, today);
     const remainingAfter = Math.max(0, dailyLimit - newCount);

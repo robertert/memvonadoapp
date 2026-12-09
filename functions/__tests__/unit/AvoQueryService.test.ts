@@ -175,6 +175,46 @@ describe("AvoQueryService.query", () => {
     expect(result.answer).toContain("Osiągnąłeś");
   });
 
+  it("reports an exhausted Vertex quota as resource-exhausted, not internal", async () => {
+    // Produkcja pokazała 429 z Vertexa w ścieżce tłumaczeń; AVO wołało model
+    // tak samo bez rozpoznania tego przypadku, więc użytkownik dostawał
+    // `internal`, czyli komunikat nieodróżnialny od awarii kodu.
+    const { service } = makeService();
+    mockGenerateContentAvo.mockRejectedValue(
+      new Error('[VertexAI.ClientError]: got status: 429 Too Many Requests. {"status":"RESOURCE_EXHAUSTED"}')
+    );
+
+    await expect(
+      service.query({
+        userId: "u1",
+        chipType: "explain_answer",
+        cardContext: defaultCardContext,
+        responseLanguage: "en",
+      })
+    ).rejects.toMatchObject({ code: "resource-exhausted" });
+  });
+
+  it("reports an empty model answer as unavailable and keeps the user's quota", async () => {
+    // Puste zakończenie (filtr bezpieczeństwa, wyczerpany budżet tokenów) szło
+    // jako zwykły `Error`, czyli `internal`. Licznik zużycia rośnie po
+    // odpowiedzi, więc taka próba nie ma zabierać limitu - to też sprawdzamy.
+    const { service, usageRepo } = makeService();
+    mockGenerateContentAvo.mockResolvedValue({
+      response: { candidates: [{ content: { parts: [{ text: "" }] } }] },
+    });
+
+    await expect(
+      service.query({
+        userId: "u1",
+        chipType: "explain_answer",
+        cardContext: defaultCardContext,
+        responseLanguage: "en",
+      })
+    ).rejects.toMatchObject({ code: "unavailable" });
+
+    expect(await usageRepo.getUsage("u1", TODAY)).toBe(0);
+  });
+
   it("propagates error when Gemini generateContent throws", async () => {
     const { service } = makeService();
     mockGenerateContentAvo.mockRejectedValueOnce(new Error("Gemini API unavailable"));

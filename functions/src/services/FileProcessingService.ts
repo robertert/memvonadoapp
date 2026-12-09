@@ -3,10 +3,11 @@ import * as logger from "firebase-functions/logger";
 import { HttpsError } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 import { z } from "zod";
+import { GEMINI_MODEL, VERTEX_LOCATION } from "../config/vertex";
 
 const vertexAI = new VertexAI({
   project: process.env.GCLOUD_PROJECT,
-  location: "us-central1",
+  location: VERTEX_LOCATION,
 });
 
 // ── Types ─────────────────────────────────────────────────────────────
@@ -208,7 +209,7 @@ function parseCoTResponse(responseText: string): GeminiResponseType {
  * @return {Promise<GeminiResponseType>} Gemini response for this chunk
  */
 async function processTextChunkWithGemini(text: string, sourceType: string, detail: DetailLevel, chunkIndex: number, totalChunks: number, hint?: string | null): Promise<GeminiResponseType> {
-  const model = vertexAI.getGenerativeModel({ model: "gemini-2.5-flash", generationConfig: { responseMimeType: "application/json", temperature: 0.2, responseSchema: outputSchema } });
+  const model = vertexAI.getGenerativeModel({ model: GEMINI_MODEL, generationConfig: { responseMimeType: "application/json", responseSchema: outputSchema } });
   const prompt = buildCoTPrompt(sourceType, detail, hint);
   const fragmentLabel = totalChunks > 1 ? `\n\n(Fragment ${chunkIndex + 1} z ${totalChunks})` : "";
   const result = await model.generateContent({
@@ -242,7 +243,7 @@ async function processTextWithGemini(text: string, sourceType: string, detail: D
  * @return {Promise<GeminiResponseType>} Gemini response
  */
 async function processMultimodalCoT(filePart: { fileData: { fileUri: string; mimeType: string } }, sourceType: string, detail: DetailLevel, hint?: string | null): Promise<GeminiResponseType> {
-  const model = vertexAI.getGenerativeModel({ model: "gemini-2.5-flash", generationConfig: { responseMimeType: "application/json", temperature: 0.2, responseSchema: outputSchema } });
+  const model = vertexAI.getGenerativeModel({ model: GEMINI_MODEL, generationConfig: { responseMimeType: "application/json", responseSchema: outputSchema } });
   const prompt = buildCoTPrompt(sourceType, detail, hint);
   const result = await model.generateContent({ contents: [{ role: "user", parts: [filePart, { text: prompt }] }] });
   const responseText = result.response.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -260,7 +261,7 @@ async function processMultimodalCoT(filePart: { fileData: { fileUri: string; mim
  * @return {Promise<GeminiResponseType>} Gemini response for this PDF chunk
  */
 async function processInlinePdfChunk(pdfBuffer: Buffer, sourceType: string, chunkIndex: number, totalChunks: number, detail: DetailLevel, hint?: string | null): Promise<GeminiResponseType> {
-  const model = vertexAI.getGenerativeModel({ model: "gemini-2.5-flash", generationConfig: { responseMimeType: "application/json", temperature: 0.2, responseSchema: outputSchema } });
+  const model = vertexAI.getGenerativeModel({ model: GEMINI_MODEL, generationConfig: { responseMimeType: "application/json", responseSchema: outputSchema } });
   const prompt = buildCoTPrompt(sourceType, detail, hint);
   const result = await model.generateContent({
     contents: [{ role: "user", parts: [{ inlineData: { data: pdfBuffer.toString("base64"), mimeType: "application/pdf" } }, { text: `${prompt}\n\n(Fragment ${chunkIndex + 1} z ${totalChunks})` }] }],
@@ -404,7 +405,7 @@ export class FileProcessingService {
    */
   async scanDocument(params: { storagePath: string; mimeType?: string }): Promise<{ flashcards: Array<{ front: string; back: string }> }> {
     const { storagePath, mimeType = "application/pdf" } = params;
-    const model = vertexAI.getGenerativeModel({ model: "gemini-2.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const model = vertexAI.getGenerativeModel({ model: GEMINI_MODEL, generationConfig: { responseMimeType: "application/json" } });
 
     const filePart = { fileData: { fileUri: buildGsUri(storagePath), mimeType } };
     const textPart = {
@@ -435,7 +436,7 @@ TRYB B: DOKUMENT OPISOWY / CIĄGŁY — głęboka ekstrakcja wiedzy, zasada atom
   async extractTextFromImage(params: { storagePath: string; mimeType?: string }): Promise<{ success: boolean; text: string | null; error: string | null }> {
     const { storagePath, mimeType = "image/jpeg" } = params;
     try {
-      const model = vertexAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+      const model = vertexAI.getGenerativeModel({ model: GEMINI_MODEL });
       const filePart = { fileData: { fileUri: buildGsUri(storagePath), mimeType } };
       const textPart = { text: "Extract all visible text from this image. Return ONLY the extracted text, nothing else. If no text is visible, return an empty string. Do not add any explanations or formatting." };
       const result = await model.generateContent({ contents: [{ role: "user", parts: [filePart, textPart] }] });

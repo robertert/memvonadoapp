@@ -3,6 +3,8 @@ import { VertexAI } from "@google-cloud/vertexai";
 import * as logger from "firebase-functions/logger";
 import { DAILY_TRANSLATION_LIMIT } from "memvocado-types/schemas/api/translation";
 import type { UsageRepository } from "../repositories/interfaces/UsageRepository";
+import { GEMINI_MODEL, VERTEX_LOCATION, isVertexQuotaError } from "../config/vertex";
+import { HttpsError } from "firebase-functions/v2/https";
 
 const PROJECT_ID = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "memvocado";
 const LOCATION = "global";
@@ -25,7 +27,7 @@ function getVertexAI(): VertexAI {
   if (!vertexAI) {
     vertexAI = new VertexAI({
       project: process.env.GCLOUD_PROJECT,
-      location: "us-central1",
+      location: VERTEX_LOCATION,
     });
   }
   return vertexAI;
@@ -144,11 +146,14 @@ export class TranslationService {
     toLanguage: string;
   }): Promise<string[]> {
     const model = getVertexAI().getGenerativeModel({
-      model: "gemini-2.5-flash",
+      model: GEMINI_MODEL,
       generationConfig: {
         responseMimeType: "application/json",
-        temperature: 0.1,
-        maxOutputTokens: 128,
+        // Było 128. Trzy warianty tłumaczenia w tablicy JSON mieszczą się
+        // w tym spokojnie, ale do budżetu wyjścia liczy się też myślenie
+        // modelu, a ucięty JSON jest nieparsowalny. Przy tej skali ruchu
+        // różnica w koszcie jest nieodczuwalna.
+        maxOutputTokens: 512,
       },
     });
 
@@ -157,12 +162,39 @@ Provide up to 3 different natural translation options (e.g. formal, informal, co
 Return ONLY a valid JSON array of strings, max 3 elements, no explanation.
 Text: "${params.text}"`;
 
-    const result = await model.generateContent({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-    });
+    let result;
+    try {
+      result = await model.generateContent({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+      });
+    } catch (error) {
+      // Produkcja, 26 listopada 2026: Vertex zwrócił 429, a użytkownik dostał
+      // `internal`, czyli to samo, co przy awarii kodu. Osobny kod pozwala
+      // klientowi powiedzieć "spróbuj za chwilę" zamiast "coś się zepsuło".
+      if (isVertexQuotaError(error)) {
+        throw new HttpsError("resource-exhausted", "AI is busy right now, try again in a moment");
+      }
+      throw error;
+    }
 
     const raw = result.response.candidates?.[0]?.content?.parts?.[0]?.text ?? "[]";
-    const parsed = JSON.parse(raw) as string[];
-    return parsed.filter((s) => typeof s === "string" && s.trim()).slice(0, 3);
+
+    // `JSON.parse` stało tu bez osłony i wywalało 500, gdy model odpowiedział
+    // prozą ("Here is the JSON...") albo gdy odpowiedź została ucięta - oba
+    // przypadki są w logach produkcyjnych z 26 listopada 2026. Podpowiedzi są
+    // dodatkiem do tłumaczenia, więc ich brak jest poprawnym wynikiem,
+    // a wyjątek nie jest.
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      logger.warn("getSuggestions: model did not return JSON", { rawLength: raw.length });
+      return [];
+    }
+    if (!Array.isArray(parsed)) {
+      logger.warn("getSuggestions: model returned JSON that is not an array");
+      return [];
+    }
+    return parsed.filter((s): s is string => typeof s === "string" && s.trim() !== "").slice(0, 3);
   }
 }
